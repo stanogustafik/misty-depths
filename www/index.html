@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Misty Depths – platformer</title>
+<meta name="claude:search" content="Dark atmospheric 2D metroidvania-style platformer with three playable characters: Shadow with a scythe, Wizard with a staff, and Knight with a sword. Fight through five cave levels with the mouse, collect coins, buy upgrades in a skill tree and compete on a leaderboard. A boss waits at the end.">
+<style>
+  /* ===== VZHĽAD STRÁNKY (CSS) ===== */
+  html, body { margin: 0; height: 100%; background: #05070d; color: #dfe6f5;
+    font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
+  #obal { position: relative; width: 100vw; height: 100vh; display: flex;
+    align-items: center; justify-content: center; }
+  #hra { display: block; background: #000; box-shadow: 0 0 80px #000; cursor: none; touch-action: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* Na mobile držanom na výšku poprosíme hráča, aby ho otočil na ležato */
+  #otoc { display: none; position: fixed; inset: 0; z-index: 50; background: #05070d; color: #eef3ff;
+    align-items: center; justify-content: center; text-align: center; font-size: 22px; padding: 30px; }
+  @media (orientation: portrait) and (pointer: coarse) { #otoc { display: flex; } }
+
+  /* Obrazovky (menu, výber postavy, obchod...) ležia NAD hrou */
+  .obrazovka { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(18,26,46,.88), rgba(3,5,10,.96)); overflow: auto; }
+  .obrazovka.aktivna { display: flex; }
+  .panel { max-width: 980px; width: 94%; text-align: center; padding: 20px; }
+  h1 { font-size: 56px; letter-spacing: 8px; margin: 0 0 4px; color: #eef3ff;
+    text-shadow: 0 0 24px #6fb7ff, 0 0 4px #fff; font-weight: normal; }
+  h2 { font-size: 34px; letter-spacing: 3px; margin: 0 0 14px; font-weight: normal; color: #eef3ff;
+    text-shadow: 0 0 14px #6fb7ff; }
+  h3 { margin: 0 0 8px; font-weight: normal; letter-spacing: 2px; color: #9fd6ff; }
+  p { color: #aab6d3; }
+  button { font-family: inherit; font-size: 18px; color: #e8eefc; background: #16223a;
+    border: 1px solid #3c5582; border-radius: 6px; padding: 10px 26px; margin: 8px; cursor: pointer;
+    transition: .15s; letter-spacing: 1px; }
+  button:hover { background: #22345a; border-color: #8fd3ff; box-shadow: 0 0 14px rgba(111,183,255,.4); }
+  input { font-family: inherit; font-size: 20px; padding: 8px 12px; border-radius: 6px; border: 1px solid #3c5582;
+    background: #0c1424; color: #fff; text-align: center; width: 240px; outline: none; }
+  input:focus { border-color: #8fd3ff; }
+  .ovladanie { margin-top: 22px; font-size: 14px; color: #8f9bb8; line-height: 1.8; }
+  .ovladanie b { color: #cfe6ff; font-weight: normal; border: 1px solid #3c5582; border-radius: 4px; padding: 0 5px; }
+  .chyba { color: #ff8a9a; min-height: 20px; font-size: 15px; }
+
+  /* Karty postáv */
+  .karty { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+  .karta { background: #0f1828; border: 2px solid #2a3b5c; border-radius: 12px; padding: 14px; width: 260px;
+    cursor: pointer; transition: .15s; text-align: left; }
+  .karta:hover { border-color: #8fd3ff; transform: translateY(-4px); box-shadow: 0 6px 24px rgba(111,183,255,.25); }
+  .karta canvas { display: block; margin: 0 auto 6px; }
+  .karta h3 { text-align: center; font-size: 24px; }
+  .karta p { font-size: 14px; margin: 6px 0 10px; min-height: 76px; }
+  .stat { font-size: 13px; color: #9aa7c4; display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .stat span { width: 70px; }
+  .stat i { display: block; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #4f8fd6, #9fe3ff); }
+
+  /* Strom schopností (skill tree) */
+  .strom { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 16px 0; }
+  .vetva { background: rgba(10,16,30,.7); border: 1px solid #22324f; border-radius: 10px; padding: 10px; }
+  .skill { display: block; width: 100%; margin: 0 0 18px; padding: 10px; text-align: center; position: relative; font-size: 14px; }
+  .skill:not(:last-child)::after { content: ''; position: absolute; left: 50%; bottom: -19px; width: 2px; height: 18px; background: #3c5582; }
+  .skill b { display: block; font-size: 16px; margin-bottom: 3px; }
+  .skill span { display: block; color: #a8b4d0; font-size: 13px; }
+  .skill em { display: block; margin-top: 5px; color: #ffd56b; font-style: normal; }
+  .skill.kupeny { background: #1d3b2c; border-color: #5fdc98; }
+  .skill.kupeny em { color: #8ff0b8; }
+  .skill.zamknuty { opacity: .4; cursor: not-allowed; }
+  .skill.drahy { opacity: .7; }
+  .mince-info { font-size: 22px; color: #ffd56b; }
+
+  /* Rebríček */
+  table { margin: 10px auto; border-collapse: collapse; min-width: 520px; font-size: 16px; }
+  th, td { padding: 6px 14px; border-bottom: 1px solid #22324f; }
+  th { color: #9fd6ff; font-weight: normal; letter-spacing: 1px; }
+  tr.ty td { color: #ffd56b; background: rgba(255,213,107,.08); }
+</style>
+</head>
+<body>
+<div id="otoc">Please rotate your phone to landscape ⟳</div>
+<div id="obal">
+  <canvas id="hra" width="960" height="540"></canvas>
+
+  <!-- HLAVNÉ MENU -->
+  <div id="menu" class="obrazovka aktivna">
+    <div class="panel">
+      <h1>MISTY DEPTHS</h1>
+      <p>Descend into the dark caves, defeat their creatures and clear the mist.</p>
+      <p>Your name:</p>
+      <input id="vstupMeno" maxlength="14" placeholder="e.g. Sam" autocomplete="off">
+      <div class="chyba" id="chybaMeno"></div>
+      <div>
+        <button id="tlacHrat">Play</button>
+        <button id="tlacRebricek">Leaderboard</button>
+      </div>
+      <div class="ovladanie">
+        <b>A</b> <b>D</b> or <b>←</b> <b>→</b> move &nbsp;·&nbsp;
+        <b>Space</b> (or <b>W</b> / <b>↑</b>) jump &nbsp;·&nbsp;
+        <b>S</b> / <b>↓</b> drop through a plank<br>
+        <b>Left mouse button</b> attack towards the cursor &nbsp;·&nbsp;
+        <b>Shift</b> dash (Shadow only) &nbsp;·&nbsp; <b>P</b> / <b>Esc</b> pause<br>
+        Glowing lamps are <b>spawn points</b> – walk through one to refill all your hearts.<br>
+        <b>Phone:</b> left stick moves (push up to jump, down to drop), right stick aims and attacks, the button above it dashes.
+      </div>
+    </div>
+  </div>
+
+  <!-- VÝBER POSTAVY -->
+  <div id="vyber" class="obrazovka">
+    <div class="panel">
+      <h2>Choose your character</h2>
+      <div class="karty" id="karty"></div>
+      <button id="spatZVyberu">Back</button>
+    </div>
+  </div>
+
+  <!-- OBCHOD / STROM SCHOPNOSTÍ MEDZI LEVELMI -->
+  <div id="obchod" class="obrazovka">
+    <div class="panel">
+      <h2 id="obchodNadpis">Level complete!</h2>
+      <p id="obchodInfo"></p>
+      <div class="mince-info">Coins: <b id="obchodMince">0</b></div>
+      <div class="strom" id="strom"></div>
+      <button id="tlacDalsiLevel">Continue</button>
+    </div>
+  </div>
+
+  <!-- PAUZA -->
+  <div id="pauza" class="obrazovka">
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="tlacPokracovat">Resume</button>
+      <button id="tlacVzdat">Quit game (save score)</button>
+    </div>
+  </div>
+
+  <!-- KONIEC HRY -->
+  <div id="koniec" class="obrazovka">
+    <div class="panel">
+      <h2 id="koniecNadpis">Game over</h2>
+      <p id="koniecInfo"></p>
+      <div id="koniecRebricek"></div>
+      <button id="tlacZnova">Play again</button>
+      <button id="tlacMenu">Main menu</button>
+    </div>
+  </div>
+
+  <!-- REBRÍČEK -->
+  <div id="rebricek" class="obrazovka">
+    <div class="panel">
+      <h2>Leaderboard</h2>
+      <div id="tabulkaRebricka"></div>
+      <button id="spatZRebricka">Back</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+//  HMLISTÉ HLBINY – 2D plošinovka v jednom súbore
+//  Celá hra je napísaná v obyčajnom JavaScripte a kreslí sa na <canvas>.
+//  Kód je rozdelený na očíslované časti, aby si sa v ňom ľahko vyznal.
+// =====================================================================
+
+
+// =====================================================================
+// 1. ZÁKLADNÉ NASTAVENIA
+// =====================================================================
+const platno = document.getElementById('hra');   // plátno, na ktoré kreslíme
+const ctx = platno.getContext('2d');              // "štetec" na kreslenie
+const SIRKA = 960;          // šírka obrazovky hry v pixeloch
+const VYSKA = 540;          // výška obrazovky hry v pixeloch
+const T = 36;               // veľkosť jednej dlaždice (kocky) v pixeloch
+const RIADKY = 15;          // mapa má 15 riadkov: 15 × 36 = 540 = výška obrazovky
+const GRAVITACIA = 1500;    // ako silno ťahá zem všetko nadol
+const MAX_PAD = 900;        // najväčšia rýchlosť padania (aby sme nepreleteli cez zem)
+
+// Obrazovku zväčšíme tak, aby sa zmestila do okna prehliadača
+function prisposobVelkost() {
+  const mierka = Math.min(innerWidth / SIRKA, innerHeight / VYSKA);
+  platno.style.width = (SIRKA * mierka) + 'px';
+  platno.style.height = (VYSKA * mierka) + 'px';
+}
+addEventListener('resize', prisposobVelkost);
+prisposobVelkost();
+
+
+// =====================================================================
+// 2. OVLÁDANIE – klávesnica a myš
+// =====================================================================
+const klavesy = {};        // ktoré klávesy sú PRÁVE TERAZ držané
+const praveStlacene = {};  // ktoré klávesy boli stlačené v TOMTO snímku (napr. na skok)
+const mys = { x: SIRKA / 2, y: VYSKA / 2, dole: false };
+
+addEventListener('keydown', e => {
+  if (!klavesy[e.code]) praveStlacene[e.code] = true;
+  klavesy[e.code] = true;
+  // V hre nechceme, aby šípky a medzerník posúvali stránku
+  if (stav.obrazovka === 'hra' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    e.preventDefault();
+  }
+  // Pauza
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (stav.obrazovka === 'hra') zapniPauzu();
+    else if (stav.obrazovka === 'pauza') vypniPauzu();
+  }
+  // Enter v menu = Hrať
+  if (e.code === 'Enter' && stav.obrazovka === 'menu') klikHrat();
+});
+addEventListener('keyup', e => { klavesy[e.code] = false; });
+
+// Pozícia myši – prepočítame ju na súradnice hry (aj keď je plátno zväčšené)
+addEventListener('mousemove', e => {
+  const r = platno.getBoundingClientRect();
+  mys.x = (e.clientX - r.left) * SIRKA / r.width;
+  mys.y = (e.clientY - r.top) * VYSKA / r.height;
+});
+platno.addEventListener('mousedown', e => { if (e.button === 0) mys.dole = true; });
+addEventListener('mouseup', e => { if (e.button === 0) mys.dole = false; });
+platno.addEventListener('contextmenu', e => e.preventDefault());
+// Keď odídeš z okna, hra sa pozastaví
+addEventListener('blur', () => {
+  for (const k in klavesy) klavesy[k] = false;
+  mys.dole = false;
+  if (stav.obrazovka === 'hra') zapniPauzu();
+});
+
+// Pomocné funkcie: je niektorý z týchto klávesov držaný / práve stlačený?
+function jeDrzane(...kody) { return kody.some(k => klavesy[k]); }
+function boloStlacene(...kody) { return kody.some(k => praveStlacene[k]); }
+
+
+// =====================================================================
+// 2b. DOTYKOVÉ OVLÁDANIE (mobil, hrá sa na ležato)
+//    Ľavý krúžok = joystick na pohyb (potiahni hore = skok, dole = zoskok z dosky)
+//    Pravý krúžok = mierenie a útok (ako myš na počítači)
+//    Tlačidlo nad pravým krúžkom = úskok (ako Shift)
+// =====================================================================
+const POLOMER_PACKY = 60;                          // ako ďaleko sa dá páčka potiahnuť
+const LAVY_KRUH = { x: 140, y: 420 };              // kde je ľavý krúžok, keď sa ho nedotýkaš
+const PRAVY_KRUH = { x: 820, y: 420 };             // kde je pravý krúžok
+const TLACIDLO_USKOK = { x: 820, y: 280, r: 38 };  // tlačidlo úskoku
+const TLACIDLO_PAUZA = { x: SIRKA / 2, y: 26, r: 24 };
+const dotyk = {
+  aktivny: false,                                  // zapne sa pri prvom dotyku obrazovky
+  lavy: { id: null, zx: 0, zy: 0, x: 0, y: 0 },    // zx, zy = kde prst začal; x, y = kde je teraz
+  pravy: { id: null, zx: 0, zy: 0, x: 0, y: 0 },
+  uskokId: null,
+  boloHore: false,
+};
+
+// Prepočíta polohu prsta na súradnice hry
+function bodNaPlatne(t) {
+  const r = platno.getBoundingClientRect();
+  return { x: (t.clientX - r.left) * SIRKA / r.width, y: (t.clientY - r.top) * VYSKA / r.height };
+}
+
+platno.addEventListener('touchstart', e => {
+  e.preventDefault();
+  dotyk.aktivny = true;
+  if (stav.obrazovka !== 'hra') return;
+  for (const t of e.changedTouches) {
+    const b = bodNaPlatne(t);
+    if (Math.hypot(b.x - TLACIDLO_PAUZA.x, b.y - TLACIDLO_PAUZA.y) < TLACIDLO_PAUZA.r + 10) { zapniPauzu(); continue; }
+    if (Math.hypot(b.x - TLACIDLO_USKOK.x, b.y - TLACIDLO_USKOK.y) < TLACIDLO_USKOK.r + 12) {
+      praveStlacene['ShiftLeft'] = true; dotyk.uskokId = t.identifier; continue;
+    }
+    // ľavá polovica obrazovky = pohyb, pravá = mierenie
+    const packa = b.x < SIRKA / 2 ? dotyk.lavy : dotyk.pravy;
+    if (packa.id === null) { packa.id = t.identifier; packa.zx = b.x; packa.zy = b.y; packa.x = b.x; packa.y = b.y; }
+  }
+}, { passive: false });
+
+platno.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    const b = bodNaPlatne(t);
+    for (const packa of [dotyk.lavy, dotyk.pravy]) if (packa.id === t.identifier) { packa.x = b.x; packa.y = b.y; }
+  }
+}, { passive: false });
+
+function koniecDotyku(e) {
+  for (const t of e.changedTouches) {
+    for (const packa of [dotyk.lavy, dotyk.pravy]) if (packa.id === t.identifier) packa.id = null;
+    if (dotyk.uskokId === t.identifier) dotyk.uskokId = null;
+  }
+}
+platno.addEventListener('touchend', koniecDotyku);
+platno.addEventListener('touchcancel', koniecDotyku);
+
+// Ako ďaleko je páčka vychýlená: x a y od -1 do 1
+function vychylenie(packa) {
+  if (packa.id === null) return { x: 0, y: 0, d: 0 };
+  let x = (packa.x - packa.zx) / POLOMER_PACKY, y = (packa.y - packa.zy) / POLOMER_PACKY;
+  const d = Math.hypot(x, y);
+  if (d > 1) { x /= d; y /= d; }
+  return { x, y, d: Math.min(1, d) };
+}
+
+// Každý snímok premeníme polohu prstov na "stlačené klávesy" a "myš"
+function aktualizujDotyk() {
+  if (!dotyk.aktivny) return;
+  const l = vychylenie(dotyk.lavy);
+  klavesy['ArrowLeft'] = l.x < -0.35;
+  klavesy['ArrowRight'] = l.x > 0.35;
+  const hore = l.y < -0.55;
+  if (hore && !dotyk.boloHore) praveStlacene['ArrowUp'] = true;   // skok
+  klavesy['ArrowUp'] = hore;
+  dotyk.boloHore = hore;
+  klavesy['ArrowDown'] = l.y > 0.65;
+
+  const p = vychylenie(dotyk.pravy);
+  if (p.d > 0.3 && hrac) {
+    // "myš" postavíme kúsok od hráča v smere páčky a držíme útok
+    mys.x = hrac.x + hrac.w / 2 - kamera.x + p.x / p.d * 120;
+    mys.y = hrac.y + hrac.h / 2 - kamera.y + p.y / p.d * 120;
+    mys.dole = true;
+  } else mys.dole = false;
+}
+
+// Nakreslí krúžky a tlačidlá
+function kresliDotykoveOvladanie() {
+  const kruzok = (packa, domov) => {
+    const aktivna = packa.id !== null;
+    const zx = aktivna ? packa.zx : domov.x, zy = aktivna ? packa.zy : domov.y;
+    const v = vychylenie(packa);
+    ctx.strokeStyle = 'rgba(220,235,255,' + (aktivna ? 0.5 : 0.25) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(zx, zy, POLOMER_PACKY, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(220,235,255,' + (aktivna ? 0.35 : 0.15) + ')';
+    ctx.beginPath(); ctx.arc(zx + v.x * POLOMER_PACKY, zy + v.y * POLOMER_PACKY, 26, 0, Math.PI * 2); ctx.fill();
+  };
+  kruzok(dotyk.lavy, LAVY_KRUH);
+  kruzok(dotyk.pravy, PRAVY_KRUH);
+  // tlačidlo úskoku (svieti iba pre Shadow)
+  const mozeUskok = POSTAVY[stav.postava].specialita === 'uskok';
+  ctx.fillStyle = mozeUskok ? (dotyk.uskokId !== null ? 'rgba(185,140,255,0.5)' : 'rgba(185,140,255,0.25)') : 'rgba(120,120,140,0.12)';
+  ctx.beginPath(); ctx.arc(TLACIDLO_USKOK.x, TLACIDLO_USKOK.y, TLACIDLO_USKOK.r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = mozeUskok ? '#fff' : 'rgba(255,255,255,0.3)';
+  ctx.font = '16px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText('DASH', TLACIDLO_USKOK.x, TLACIDLO_USKOK.y + 6);
+  // tlačidlo pauzy
+  ctx.fillStyle = 'rgba(220,235,255,0.2)';
+  ctx.beginPath(); ctx.arc(TLACIDLO_PAUZA.x, TLACIDLO_PAUZA.y, TLACIDLO_PAUZA.r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(TLACIDLO_PAUZA.x - 8, TLACIDLO_PAUZA.y - 9, 5, 18); ctx.fillRect(TLACIDLO_PAUZA.x + 3, TLACIDLO_PAUZA.y - 9, 5, 18);
+  ctx.textAlign = 'left';
+}
+
+
+// =====================================================================
+// 3. ZVUKY – jednoduché pípnutia cez Web Audio (žiadne súbory netreba)
+// =====================================================================
+let audio = null;
+function zvuk(frekvencia, trvanie = 0.08, typ = 'square', hlasitost = 0.04) {
+  try {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audio.createOscillator();
+    const zosilnenie = audio.createGain();
+    osc.type = typ;
+    osc.frequency.value = frekvencia;
+    zosilnenie.gain.value = hlasitost;
+    zosilnenie.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + trvanie);
+    osc.connect(zosilnenie);
+    zosilnenie.connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + trvanie);
+  } catch (chyba) { /* keď zvuk nejde, hra ide ďalej bez neho */ }
+}
+
+
+// =====================================================================
+// 4. POSTAVY – tri hrdinovia, každý bojuje inak
+//    Skús zmeniť čísla a uvidíš, ako sa postava zmení!
+// =====================================================================
+const POSTAVY = {
+  tien: {
+    meno: 'Shadow',
+    popis: 'A fast hooded fighter with a crescent scythe. Slashes up close in every direction and bounces off enemies with a downward slash. Shift = quick dash.',
+    zbran: 'cepel',        // čepeľ = útok zblízka
+    rychlost: 250,         // rýchlosť behu (pixely za sekundu)
+    skok: 640,             // sila skoku
+    poskodenie: 2,         // koľko životov uberie nepriateľovi
+    cooldown: 0.3,         // koľko sekúnd treba čakať medzi útokmi
+    specialita: 'uskok',
+    statistiky: { rychlost: 5, sila: 3, dosah: 2 },
+  },
+  iskra: {
+    meno: 'Wizard',
+    popis: 'Shoots fire bolts from his staff exactly where the mouse points. Safe from a distance, and can jump once more in mid-air (double jump).',
+    zbran: 'magia',
+    rychlost: 220,
+    skok: 600,
+    poskodenie: 1,
+    cooldown: 0.28,
+    specialita: 'dvojskok',
+    statistiky: { rychlost: 4, sila: 2, dosah: 5 },
+  },
+  kora: {
+    meno: 'Knight',
+    popis: 'An armored knight with a huge curved sword. Slow, but hits hard and wide and even cuts enemy shots apart. Hits barely knock him back.',
+    zbran: 'kladivo',
+    rychlost: 195,
+    skok: 600,
+    poskodenie: 4,
+    cooldown: 0.65,
+    specialita: 'pancier',
+    statistiky: { rychlost: 2, sila: 5, dosah: 3 },
+  },
+};
+
+
+// =====================================================================
+// 5. STROM SCHOPNOSTÍ (skill tree) – kupuje sa za mince medzi levelmi
+//    "potrebuje" = ktorú schopnosť musíš mať kúpenú predtým
+// =====================================================================
+const SKILLY = [
+  { id: 'sila1', vetva: 'Power', nazov: 'Sharp Edge', popis: '+1 damage', cena: 15, potrebuje: null },
+  { id: 'sila2', vetva: 'Power', nazov: 'Heavy Blow', popis: '+1 damage', cena: 35, potrebuje: 'sila1' },
+  { id: 'sila3', vetva: 'Power', nazov: 'Critical Hit', popis: '25% chance of double damage', cena: 60, potrebuje: 'sila2' },
+
+  { id: 'obr1', vetva: 'Agility', nazov: 'Quick Hands', popis: 'attack 20% faster', cena: 15, potrebuje: null },
+  { id: 'obr2', vetva: 'Agility', nazov: 'Light Feet', popis: '+15% running speed', cena: 30, potrebuje: 'obr1' },
+  { id: 'obr3', vetva: 'Agility', nazov: 'Spring Jump', popis: '+10% jump height', cena: 50, potrebuje: 'obr2' },
+
+  { id: 'zivot1', vetva: 'Life', nazov: 'Tough Skin', popis: 'stay invulnerable longer after a hit', cena: 15, potrebuje: null },
+  { id: 'zivot2', vetva: 'Life', nazov: 'Strong Heart', popis: '+1 extra heart', cena: 40, potrebuje: 'zivot1' },
+  { id: 'zivot3', vetva: 'Life', nazov: 'Mountain Heart', popis: '+1 more heart', cena: 70, potrebuje: 'zivot2' },
+
+  { id: 'stastie1', vetva: 'Luck', nazov: 'Magnet', popis: 'coins fly to you', cena: 20, potrebuje: null },
+  { id: 'stastie2', vetva: 'Luck', nazov: 'Rich Loot', popis: 'enemies drop 2× more coins', cena: 40, potrebuje: 'stastie1' },
+  { id: 'stastie3', vetva: 'Luck', nazov: 'Soul Catcher', popis: 'every 8th defeated enemy heals half a heart', cena: 65, potrebuje: 'stastie2' },
+];
+// Má hráč kúpenú schopnosť s týmto id?
+function ma(id) { return stav.skilly.includes(id); }
+
+
+// =====================================================================
+// 6. NEPRIATELIA – ich vlastnosti
+//    Písmeno vľavo je znak, ktorým nepriateľa nakreslíš do mapy.
+// =====================================================================
+const NEPRIATELIA = {
+  c: { typ: 'lezun',    meno: 'Crawler',    w: 30, h: 22, hp: 3,  rychlost: 55, body: 50,   mince: 1 },
+  f: { typ: 'musica',   meno: 'Gnat',       w: 26, h: 22, hp: 2,  rychlost: 95, body: 75,   mince: 1 },
+  s: { typ: 'pluvac',   meno: 'Spitter',    w: 30, h: 32, hp: 4,  rychlost: 0,  body: 100,  mince: 2 },
+  k: { typ: 'straznik', meno: 'Sentinel',   w: 34, h: 46, hp: 10, rychlost: 60, body: 250,  mince: 4 },
+  B: { typ: 'boss',     meno: 'Mist Mother', w: 96, h: 84, hp: 90, rychlost: 0,  body: 3000, mince: 30 },
+};
+
+
+// =====================================================================
+// 7. KÚSKY MAPY – z nich sa skladajú levely
+//    Každý kúsok je "obrázok" z písmen. Kúsky sa ukladajú vedľa seba.
+//    Riadky sa zarovnajú dole (spodný riadok = dno obrazovky).
+//
+//    .  prázdno        #  pevná zem / stena     =  doska (dá sa cez ňu vyskočiť zospodu)
+//    ^  bodce          o  minca                 C  spawn point (lampa, doplní srdiečka)
+//    P  štart hráča    E  východ z levelu
+//    c  Lezúň   f  Mušica   s  Pľuvač   k  Strážnik   B  Matka hmly (boss)
+//
+//    Pravidlo: hráč vyskočí najviac 3 kocky vysoko a preskočí asi 4 kocky do diaľky.
+// =====================================================================
+const KUSKY = {
+  start: [
+    "........................",
+    "........................",
+    "..............o.o.o.....",
+    ".............=====......",
+    "..P.....................",
+    "........................",
+    "########################",
+    "########################",
+  ],
+  rovina: [
+    "........................",
+    "........................",
+    "...........o.o.o........",
+    "..........######........",
+    "........................",
+    "....o.o.........c...o.o.",
+    "########################",
+    "########################",
+  ],
+  diery: [
+    "........................",
+    "...........o............",
+    "..........===...........",
+    "........o.........o.....",
+    "........................",
+    "..............c.........",
+    "#######...######...#####",
+    "#######...######...#####",
+  ],
+  bodce: [
+    "........................",
+    "...........oo...........",
+    "....====..====..====....",
+    "........................",
+    "...o................o...",
+    "####^^^^^^^^^^^^^^^^####",
+    "########################",
+  ],
+  lampa: [
+    "....................",
+    "........o.o.........",
+    "....................",
+    "....................",
+    ".........C..........",
+    "####################",
+    "####################",
+  ],
+  mince: [
+    "........................",
+    "......f.........f.......",
+    "........................",
+    "..o.o.o.o.o.o.o.o.o.o...",
+    "........................",
+    "........................",
+    "########################",
+    "########################",
+  ],
+  schody: [
+    "........................",
+    "...........o............",
+    "..........####..........",
+    ".......o..........o.....",
+    "......###......###......",
+    "...o................o...",
+    "..###.......f.......###.",
+    "........................",
+    "...........c............",
+    "########################",
+    "########################",
+  ],
+  pluvac: [
+    "........................",
+    "..............s.........",
+    "............######......",
+    "....o.o.................",
+    "......c.........o.o.o...",
+    "########################",
+    "########################",
+  ],
+  stlpy: [
+    "..............................",
+    "..........f...................",
+    "..............................",
+    ".......o.....o.....o.....o....",
+    "..............................",
+    "#####...###...###...###...####",
+    "#####...###...###...###...####",
+    "#####...###...###...###...####",
+  ],
+  tunel: [
+    "##########################",
+    "##########################",
+    "..........................",
+    "..........................",
+    "....o.o.o.....o.o.o.......",
+    "........c.........c.......",
+    "##########################",
+    "##########################",
+  ],
+  arena: [
+    "..............................",
+    "...........o.o.o.o............",
+    "..........========............",
+    "......f..............f........",
+    "....c.......k..........c......",
+    "##############################",
+    "##############################",
+  ],
+  veza: [
+    "..........o.o.o..........",
+    ".........=======.........",
+    ".........................",
+    ".........................",
+    ".....===.........===.....",
+    ".........................",
+    ".........................",
+    "..===.......s.......===..",
+    "..........#####..........",
+    "..........#####..........",
+    "####^^^^^^#####^^^^^^####",
+    "#########################",
+  ],
+  skoky: [
+    "...........................",
+    "......o......o......o......",
+    ".....====...====...====....",
+    "............f..............",
+    "...........................",
+    "###^^^^^^^^^^^^^^^^^^^^^###",
+    "###########################",
+  ],
+  straznici: [
+    "..............................",
+    "....o.o.o..........o.o.o......",
+    "...=======........=======.....",
+    "..............................",
+    "..........k..........k........",
+    "##############################",
+    "##############################",
+  ],
+  jaskyna: [
+    "############################",
+    "############################",
+    "....................f.......",
+    "......o.o...................",
+    ".....=====.......=====......",
+    "..................o.o.......",
+    "...........s................",
+    "..........###...........c...",
+    "############################",
+    "############################",
+  ],
+  boss: [
+    "............................................",
+    "............................................",
+    "........=====......................=====....",
+    "............................................",
+    "............................................",
+    ".................................B..........",
+    "############################################",
+    "############################################",
+  ],
+  koniec: [
+    "..................",
+    "..................",
+    "........o.o.o.....",
+    "..................",
+    "..............E...",
+    "##################",
+    "##################",
+  ],
+};
+
+
+// =====================================================================
+// 8. LEVELY – každý level je zoznam kúskov mapy
+//    "obtiaznost" zvyšuje životy a rýchlosť nepriateľov.
+//    Chceš dlhší level? Pridaj do zoznamu ďalšie kúsky!
+// =====================================================================
+const LEVELY = [
+  {
+    nazov: 'Misty Gate', obtiaznost: 1,
+    farby: { obloha: '#14223d', daleko: '#0f1a2e', stredne: '#0b1322', akcent: '#7fc4ff', mach: '#5f93bd' },
+    kusky: ['start', 'rovina', 'mince', 'diery', 'rovina', 'lampa', 'bodce', 'schody', 'diery', 'mince',
+            'rovina', 'lampa', 'stlpy', 'pluvac', 'rovina', 'diery', 'lampa', 'schody', 'mince', 'bodce',
+            'rovina', 'pluvac', 'lampa', 'diery', 'mince', 'schody', 'stlpy', 'lampa', 'rovina', 'bodce', 'koniec'],
+  },
+  {
+    nazov: 'Whispering Caves', obtiaznost: 2,
+    farby: { obloha: '#10262c', daleko: '#0d1e23', stredne: '#09161a', akcent: '#6fffe0', mach: '#4fb5a0' },
+    kusky: ['start', 'rovina', 'diery', 'pluvac', 'mince', 'lampa', 'tunel', 'stlpy', 'schody', 'bodce',
+            'lampa', 'pluvac', 'jaskyna', 'arena', 'diery', 'lampa', 'veza', 'mince', 'tunel', 'stlpy',
+            'lampa', 'pluvac', 'schody', 'jaskyna', 'diery', 'arena', 'lampa', 'veza', 'bodce', 'tunel', 'koniec'],
+  },
+  {
+    nazov: 'Root Forest', obtiaznost: 3,
+    farby: { obloha: '#15261a', daleko: '#101d13', stredne: '#0a140d', akcent: '#b6ff7a', mach: '#7cb85a' },
+    kusky: ['start', 'arena', 'diery', 'veza', 'lampa', 'skoky', 'pluvac', 'tunel', 'stlpy', 'lampa',
+            'straznici', 'mince', 'jaskyna', 'skoky', 'lampa', 'arena', 'veza', 'diery', 'pluvac', 'lampa',
+            'stlpy', 'straznici', 'schody', 'lampa', 'jaskyna', 'skoky', 'arena', 'tunel', 'lampa', 'veza', 'straznici', 'koniec'],
+  },
+  {
+    nazov: 'Crystal Abyss', obtiaznost: 4,
+    farby: { obloha: '#221636', daleko: '#1a1029', stredne: '#110b1c', akcent: '#d49bff', mach: '#9a6fd0' },
+    kusky: ['start', 'straznici', 'skoky', 'jaskyna', 'lampa', 'veza', 'arena', 'stlpy', 'pluvac', 'lampa',
+            'skoky', 'straznici', 'tunel', 'diery', 'lampa', 'jaskyna', 'veza', 'arena', 'skoky', 'lampa',
+            'straznici', 'stlpy', 'pluvac', 'jaskyna', 'lampa', 'arena', 'skoky', 'veza', 'tunel', 'lampa', 'straznici', 'jaskyna', 'koniec'],
+  },
+  {
+    nazov: 'Heart of the Mist', obtiaznost: 5,
+    farby: { obloha: '#2a1018', daleko: '#200b12', stredne: '#15070c', akcent: '#ff7a8f', mach: '#c45a6c' },
+    kusky: ['start', 'arena', 'skoky', 'straznici', 'lampa', 'veza', 'jaskyna', 'stlpy', 'arena', 'lampa',
+            'skoky', 'straznici', 'pluvac', 'veza', 'lampa', 'jaskyna', 'arena', 'skoky', 'straznici', 'lampa',
+            'stlpy', 'veza', 'arena', 'lampa', 'skoky', 'jaskyna', 'straznici', 'veza', 'lampa', 'boss', 'koniec'],
+  },
+];
+
+
+// =====================================================================
+// 9. STAV HRY – všetko, čo si hra pamätá
+// =====================================================================
+const stav = {
+  obrazovka: 'menu',  // menu, vyber, hra, pauza, obchod, koniec, rebricek
+  meno: '',
+  postava: 'tien',
+  level: 0,           // číslo levelu (0 = prvý)
+  skore: 0,
+  mince: 0,
+  skilly: [],         // kúpené schopnosti
+  zabitia: 0,         // koľko nepriateľov hráč porazil
+  casLevelu: 0,       // ako dlho už hráš tento level (sekundy)
+  banner: 0,          // ako dlho ešte ukazovať názov levelu
+  umiera: 0,          // odpočet po smrti
+  zasahFlash: 0,      // červené bliknutie obrazovky po zásahu
+  hlaska: '', hlaskaCas: 0,  // krátka správa na obrazovke
+};
+
+let mapa = null;        // mapa levelu: pole riadkov, každý riadok je pole znakov
+let sirkaMapy = 0;      // šírka mapy v pixeloch
+let hrac = null;
+let nepriatelia = [];
+let strely = [];
+let castice = [];       // malé efekty (iskry, prach, čísla)
+let mincePole = [];
+let lampy = [];         // spawn pointy
+let brana = null;       // východ z levelu
+let boss = null;
+const kamera = { x: 0, y: 0 };
+let otrasy = 0;         // sila trasenia obrazovky
+let pozadie = null;     // tvary v pozadí
+let celkovyCas = 0;     // čas od spustenia (na animácie)
+
+
+// =====================================================================
+// 10. MAPA – zostavenie levelu a práca s dlaždicami
+// =====================================================================
+function postavLevel(index) {
+  const level = LEVELY[index];
+  const riadky = new Array(RIADKY).fill('');
+
+  // Kúsky poukladáme vedľa seba
+  for (const menoKusku of level.kusky) {
+    const kus = KUSKY[menoKusku];
+    if (!kus) { console.warn('Neznámy kúsok mapy: ' + menoKusku); continue; }
+    const sirka = Math.max(...kus.map(r => r.length));
+    const prazdnychHore = RIADKY - kus.length;  // koľko prázdnych riadkov pridať hore
+    for (let r = 0; r < RIADKY; r++) {
+      const text = r < prazdnychHore ? '' : kus[r - prazdnychHore];
+      riadky[r] += text.padEnd(sirka, '.');
+    }
+  }
+  mapa = riadky.map(r => r.split(''));
+  sirkaMapy = mapa[0].length * T;
+
+  // Vyčistíme zoznamy
+  nepriatelia = []; strely = []; castice = []; mincePole = []; lampy = []; brana = null; boss = null;
+  let start = { x: 2 * T, y: 10 * T };
+  const nasobokHp = 1 + 0.3 * (level.obtiaznost - 1);       // viac životov
+  const nasobokRychlosti = 1 + 0.12 * (level.obtiaznost - 1); // rýchlejší nepriatelia
+
+  // Prejdeme každú dlaždicu a nájdeme v nej postavičky a predmety
+  for (let r = 0; r < RIADKY; r++) {
+    for (let c = 0; c < mapa[r].length; c++) {
+      const znak = mapa[r][c];
+      const stredX = c * T + T / 2;
+      const spodokY = (r + 1) * T;
+      if (znak === 'P') start = { x: stredX, y: spodokY };
+      else if (znak === 'o') mincePole.push({ x: stredX - 7, y: r * T + T / 2 - 7, w: 14, h: 14, vx: 0, vy: 0, pada: false });
+      else if (znak === 'C') lampy.push({ x: stredX, y: spodokY, aktivna: false });
+      else if (znak === 'E') brana = { x: stredX - 30, y: spodokY - 96, w: 60, h: 96, otvorena: true };
+      else if (NEPRIATELIA[znak]) {
+        const n = vytvorNepriatela(znak, stredX, spodokY, nasobokHp, nasobokRychlosti);
+        nepriatelia.push(n);
+        if (n.typ === 'boss') boss = n;
+      } else continue;
+      mapa[r][c] = '.';   // znak predmetu nahradíme prázdnom
+    }
+  }
+  if (brana && boss) brana.otvorena = false;   // brána sa otvorí až po porážke bossa
+  pripravPozadie(index, sirkaMapy);
+  return start;
+}
+
+// Aký znak je na dlaždici (stĺpec c, riadok r)? Mimo mapy vľavo/vpravo je stena.
+function dlazdica(c, r) {
+  if (!mapa) return '.';
+  if (c < 0 || c >= mapa[0].length) return '#';
+  if (r < 0 || r >= RIADKY) return '.';
+  return mapa[r][c];
+}
+function jePevna(c, r) { return dlazdica(c, r) === '#'; }
+
+// Pohyb telesa (hráča, nepriateľa, mince) s nárazmi do stien.
+// Najprv pohneme do strany, potom hore/dole – tak sa to rieši najľahšie.
+function pohybTela(t, dt, ignorujDosky) {
+  t.naZemi = false;
+  t.narazil = false;
+
+  // --- vodorovne ---
+  t.x += t.vx * dt;
+  let r1 = Math.floor(t.y / T), r2 = Math.floor((t.y + t.h - 0.01) / T);
+  if (t.vx > 0) {
+    const c = Math.floor((t.x + t.w - 0.01) / T);
+    for (let r = r1; r <= r2; r++) if (jePevna(c, r)) { t.x = c * T - t.w; t.narazil = true; break; }
+  } else if (t.vx < 0) {
+    const c = Math.floor(t.x / T);
+    for (let r = r1; r <= r2; r++) if (jePevna(c, r)) { t.x = (c + 1) * T; t.narazil = true; break; }
+  }
+
+  // --- zvisle ---
+  const staryspodok = t.y + t.h;
+  t.y += t.vy * dt;
+  const c1 = Math.floor(t.x / T), c2 = Math.floor((t.x + t.w - 0.01) / T);
+  if (t.vy > 0) {
+    const r = Math.floor((t.y + t.h - 0.01) / T);
+    for (let c = c1; c <= c2; c++) {
+      const d = dlazdica(c, r);
+      // na dosku "=" dopadneme, len keď padáme zhora
+      if (d === '#' || (d === '=' && !ignorujDosky && staryspodok <= r * T + 1)) {
+        t.y = r * T - t.h; t.vy = 0; t.naZemi = true; break;
+      }
+    }
+  } else if (t.vy < 0) {
+    const r = Math.floor(t.y / T);
+    for (let c = c1; c <= c2; c++) if (jePevna(c, r)) { t.y = (r + 1) * T; t.vy = 0; break; }
+  }
+}
+
+// Prekrývajú sa dva obdĺžniky? (základ každej kolízie v hre)
+function prekryv(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// Dotýka sa obdĺžnik nejakej dlaždice s daným znakom?
+function dotykaSa(box, znak) {
+  const c1 = Math.floor(box.x / T), c2 = Math.floor((box.x + box.w) / T);
+  const r1 = Math.floor(box.y / T), r2 = Math.floor((box.y + box.h) / T);
+  for (let r = r1; r <= r2; r++)
+    for (let c = c1; c <= c2; c++)
+      if (dlazdica(c, r) === znak) return true;
+  return false;
+}
+
+
+// =====================================================================
+// 11. HRÁČ
+// =====================================================================
+function vytvorHraca(start) {
+  return {
+    x: start.x - 12, y: start.y - 46, w: 24, h: 46,
+    vx: 0, vy: 0, smer: 1, naZemi: false,
+    hp: maxZivotov(),        // životy v polovičkách: 10 = 5 celých srdiečok
+    nezranitelnost: 0,        // po zásahu chvíľu nemôžeš dostať ďalší
+    cooldown: 0,              // čakanie medzi útokmi
+    coyote: 0,                // krátky čas, keď môžeš skočiť aj tesne po zídení z okraja
+    bufferSkoku: 0,           // keď stlačíš skok tesne pred dopadom, skočí sa hneď
+    skokyVoVzduchu: 0,        // pre dvojskok
+    uskokCas: 0, uskokCooldown: 0, mozeUskok: true,
+    odhodenie: 0,             // po zásahu chvíľu neovládaš pohyb
+    pogo: 0,                  // odraz od nepriateľa sekom nadol
+    utokCas: 0, smerUtoku: 'vpravo', uholUtoku: 0,
+    bezpecne: { x: start.x - 12, y: start.y - 46 },  // posledné bezpečné miesto (pre pády)
+    animacia: 0,
+  };
+}
+
+// Maximálny počet životov (v polovičkách srdiečka)
+function maxZivotov() {
+  let m = 10;                 // 5 srdiečok × 2 polovičky
+  if (ma('zivot2')) m += 2;
+  if (ma('zivot3')) m += 2;
+  return m;
+}
+
+function poskodenieHraca() {
+  let d = POSTAVY[stav.postava].poskodenie;
+  if (ma('sila1')) d += 1;
+  if (ma('sila2')) d += 1;
+  if (ma('sila3') && Math.random() < 0.25) d *= 2;
+  return d;
+}
+
+function aktualizujHraca(dt) {
+  const h = hrac;
+  const p = POSTAVY[stav.postava];
+  const rychlost = p.rychlost * (ma('obr2') ? 1.15 : 1);
+  const silaSkoku = p.skok * (ma('obr3') ? 1.1 : 1);
+
+  // Všetky časovače odpočítavame
+  h.nezranitelnost -= dt; h.cooldown -= dt; h.uskokCooldown -= dt;
+  h.utokCas -= dt; h.coyote -= dt; h.bufferSkoku -= dt; h.pogo -= dt; h.odhodenie -= dt;
+
+  if (boloStlacene('Space', 'KeyW', 'ArrowUp')) h.bufferSkoku = 0.12;
+
+  // --- Úskok (len Tieň) ---
+  if (p.specialita === 'uskok' && boloStlacene('ShiftLeft', 'ShiftRight') && h.uskokCooldown <= 0 && h.mozeUskok) {
+    h.uskokCas = 0.16; h.uskokCooldown = 0.6; h.mozeUskok = false;
+    h.nezranitelnost = Math.max(h.nezranitelnost, 0.2);
+    zvuk(520, 0.08, 'triangle');
+  }
+
+  if (h.uskokCas > 0) {
+    // počas úskoku letíme rovno dopredu a gravitácia nepôsobí
+    h.uskokCas -= dt;
+    h.vx = h.smer * 650; h.vy = 0;
+    if (Math.random() < 0.7) pridajCasticu(h.x + h.w / 2, h.y + h.h / 2, 0, 0, '#b98cff', 0.3, 4);
+  } else {
+    // --- Chôdza doľava / doprava ---
+    let smerPohybu = 0;
+    if (jeDrzane('ArrowLeft', 'KeyA')) smerPohybu -= 1;
+    if (jeDrzane('ArrowRight', 'KeyD')) smerPohybu += 1;
+    if (h.odhodenie <= 0) {
+      h.vx = smerPohybu * rychlost;
+      if (smerPohybu !== 0) h.smer = smerPohybu;
+    }
+    // --- Gravitácia ---
+    h.vy += GRAVITACIA * dt;
+    if (h.vy > MAX_PAD) h.vy = MAX_PAD;
+
+    // --- Skok ---
+    if (h.naZemi) {
+      h.coyote = 0.1;
+      h.skokyVoVzduchu = p.specialita === 'dvojskok' ? 1 : 0;
+      h.mozeUskok = true;
+    }
+    if (h.bufferSkoku > 0) {
+      if (h.coyote > 0) {
+        h.vy = -silaSkoku; h.coyote = 0; h.bufferSkoku = 0;
+        zvuk(300, 0.07, 'triangle');
+        prachZoZeme(h);
+      } else if (h.skokyVoVzduchu > 0) {
+        h.vy = -silaSkoku * 0.9; h.skokyVoVzduchu--; h.bufferSkoku = 0;
+        zvuk(420, 0.08, 'triangle');
+        for (let i = 0; i < 10; i++) pridajCasticu(h.x + h.w / 2, h.y + h.h, rnd(-120, 120), rnd(20, 120), '#9fc4ff', 0.4, 3);
+      }
+    }
+    // Keď pustíš skok skôr, skočíš nižšie (premenlivá výška skoku)
+    if (!jeDrzane('Space', 'KeyW', 'ArrowUp') && h.vy < -220 && h.pogo <= 0 && h.odhodenie <= 0) h.vy = -220;
+  }
+
+  // --- Pohyb a nárazy (šípka dole = prepadneš cez dosku) ---
+  const padaCezDosky = jeDrzane('ArrowDown', 'KeyS');
+  const bolNaZemi = h.naZemi;
+  pohybTela(h, dt, padaCezDosky);
+  if (h.naZemi && !bolNaZemi && h.vy === 0) prachZoZeme(h);
+
+  // Zapamätáme si bezpečné miesto: stojíme na pevnej zemi oboma nohami
+  if (h.naZemi) {
+    const rPod = Math.floor((h.y + h.h + 2) / T);
+    if (jePevna(Math.floor(h.x / T), rPod) && jePevna(Math.floor((h.x + h.w) / T), rPod) && !dotykaSa(h, '^')) {
+      h.bezpecne = { x: h.x, y: h.y };
+    }
+  }
+
+  // --- Útok myšou ---
+  if (mys.dole && h.cooldown <= 0) utok();
+
+  // --- Bodce ---
+  const nohy = { x: h.x + 3, y: h.y + h.h * 0.5, w: h.w - 6, h: h.h * 0.5 };
+  if (dotykaSa(nohy, '^') && h.uskokCas <= 0) {
+    const r = Math.floor((h.y + h.h) / T);
+    if (h.y + h.h > r * T + T * 0.4 || dlazdica(Math.floor((h.x + h.w / 2) / T), r) !== '^') {
+      zranHraca(1);
+      vratNaBezpecne();
+    }
+  }
+
+  // --- Pád do priepasti ---
+  if (h.y > RIADKY * T + 40) {
+    zranHraca(1);
+    vratNaBezpecne();
+  }
+
+  h.animacia += dt * (Math.abs(h.vx) > 10 && h.naZemi ? 1 : 0);
+}
+
+function vratNaBezpecne() {
+  hrac.x = hrac.bezpecne.x; hrac.y = hrac.bezpecne.y;
+  hrac.vx = 0; hrac.vy = 0; hrac.odhodenie = 0;
+}
+
+function prachZoZeme(h) {
+  for (let i = 0; i < 6; i++) pridajCasticu(h.x + h.w / 2 + rnd(-10, 10), h.y + h.h, rnd(-60, 60), rnd(-60, -10), '#8a93ab', 0.35, 3);
+}
+
+// Útok – každá postava útočí inak
+function utok() {
+  const h = hrac;
+  const p = POSTAVY[stav.postava];
+  h.cooldown = p.cooldown * (ma('obr1') ? 0.8 : 1);
+
+  // Smer od hráča ku kurzoru myši (myš je na obrazovke, hráč vo svete – prirátame kameru)
+  const stredX = h.x + h.w / 2, stredY = h.y + h.h / 2;
+  const uhol = Math.atan2(mys.y + kamera.y - stredY, mys.x + kamera.x - stredX);
+  const cos = Math.cos(uhol), sin = Math.sin(uhol);
+  h.smer = cos >= 0 ? 1 : -1;
+  h.uholUtoku = uhol;
+  h.utokCas = 0.18;
+
+  // --- Iskra: strieľa magickú guľu presne k myši ---
+  if (p.zbran === 'magia') {
+    strely.push({ x: stredX + cos * 14, y: stredY - 6 + sin * 14, vx: cos * 580, vy: sin * 580, r: 7,
+                  hracova: true, poskodenie: poskodenieHraca(), zivot: 1.0, farba: '#ffa030' });
+    zvuk(660, 0.06, 'sine', 0.05);
+    return;
+  }
+
+  // --- Tieň a Kôra: úder zblízka do jedného zo štyroch smerov ---
+  let smer = cos >= 0 ? 'vpravo' : 'vlavo';
+  if (sin < -0.7) smer = 'hore';
+  else if (sin > 0.7 && !h.naZemi) smer = 'dole';
+  const dosah = p.zbran === 'cepel' ? 64 : 88;    // ako ďaleko úder siaha
+  const hrubka = p.zbran === 'cepel' ? 50 : 78;   // ako je úder široký
+  let box;
+  if (smer === 'vpravo') box = { x: h.x + h.w - 4, y: stredY - hrubka / 2, w: dosah, h: hrubka };
+  if (smer === 'vlavo') box = { x: h.x - dosah + 4, y: stredY - hrubka / 2, w: dosah, h: hrubka };
+  if (smer === 'hore') box = { x: stredX - hrubka / 2, y: h.y - dosah + 6, w: hrubka, h: dosah };
+  if (smer === 'dole') box = { x: stredX - hrubka / 2, y: h.y + h.h - 6, w: hrubka, h: dosah };
+  h.smerUtoku = smer;
+  h.boxUtoku = box;
+
+  let zasiahol = false;
+  const smerOdhodenia = smer === 'vlavo' ? -1 : smer === 'vpravo' ? 1 : (h.smer);
+  for (const n of nepriatelia) {
+    if (!n.mrtvy && prekryv(box, n)) {
+      zasiahniNepriatela(n, poskodenieHraca(), smerOdhodenia, p.zbran === 'kladivo' ? 420 : 240);
+      zasiahol = true;
+    }
+  }
+  // Kladivo rozbíja nepriateľské strely
+  if (p.zbran === 'kladivo') {
+    strely = strely.filter(s => {
+      if (!s.hracova && s.x > box.x && s.x < box.x + box.w && s.y > box.y && s.y < box.y + box.h) {
+        iskry(s.x, s.y, '#e4ecff', 8); stav.skore += 5; return false;
+      }
+      return true;
+    });
+    otrasy = Math.max(otrasy, zasiahol ? 7 : 3);
+  }
+  // Odraz pri údere nadol (od nepriateľa alebo bodcov)
+  if (smer === 'dole' && (zasiahol || dotykaSa(box, '^'))) {
+    h.vy = -POSTAVY[stav.postava].skok * 0.85;
+    h.pogo = 0.25;
+    h.mozeUskok = true;
+    if (p.specialita === 'dvojskok') h.skokyVoVzduchu = 1;
+  }
+  zvuk(p.zbran === 'kladivo' ? 140 : 900, 0.07, p.zbran === 'kladivo' ? 'sawtooth' : 'square', 0.03);
+}
+
+// Hráč dostal zásah. pocet = počet polovičiek srdiečka.
+function zranHraca(pocet, zdrojX) {
+  const h = hrac;
+  if (h.nezranitelnost > 0 || stav.umiera > 0) return false;
+  const p = POSTAVY[stav.postava];
+  h.hp -= pocet;
+  h.nezranitelnost = (p.specialita === 'pancier' ? 1.4 : 1.0) + (ma('zivot1') ? 0.5 : 0);
+  if (zdrojX !== undefined) {
+    const smer = h.x + h.w / 2 < zdrojX ? -1 : 1;
+    const sila = p.specialita === 'pancier' ? 0.45 : 1;   // Kôru takmer neodhodí
+    h.vx = smer * 320 * sila; h.vy = -330 * sila; h.odhodenie = 0.22 * sila;
+  }
+  otrasy = 10;
+  stav.zasahFlash = 0.3;
+  zvuk(110, 0.25, 'sawtooth', 0.07);
+  for (let i = 0; i < 14; i++) pridajCasticu(h.x + h.w / 2, h.y + h.h / 2, rnd(-200, 200), rnd(-250, 50), '#ffffff', 0.5, 3);
+  if (h.hp <= 0) {
+    h.hp = 0;
+    stav.umiera = 1.6;   // o chvíľu skončí hra
+    zvuk(70, 0.8, 'sawtooth', 0.08);
+  }
+  return true;
+}
+
+
+// =====================================================================
+// 12. NEPRIATELIA – vytvorenie a správanie
+// =====================================================================
+function vytvorNepriatela(znak, stredX, spodokY, nasobokHp, nasobokRychlosti) {
+  const d = NEPRIATELIA[znak];
+  const jeBoss = d.typ === 'boss';
+  const hp = jeBoss ? d.hp : Math.ceil(d.hp * nasobokHp);
+  return {
+    ...d,                       // skopíruje všetky vlastnosti z tabuľky NEPRIATELIA
+    x: stredX - d.w / 2, y: spodokY - d.h - (d.typ === 'musica' ? 20 : 0),
+    vx: 0, vy: 0, hp: hp, maxHp: hp,
+    rychlost: d.rychlost * nasobokRychlosti,
+    nasobok: nasobokRychlosti,
+    smer: -1, blik: 0, odhod: 0, cas: Math.random() * 10,
+    nabijanie: 1 + Math.random() * 1.5,  // pre strieľajúcich nepriateľov
+    faza: jeBoss ? 'spi' : 'hliadka', casovac: 0, salvy: 0,
+    domovX: stredX, domovY: spodokY - d.h - 20,
+    mrtvy: false, naZemi: false, narazil: false,
+  };
+}
+
+// Je pred nepriateľom okraj (diera)? Aby nespadol.
+function jeOkraj(n) {
+  if (!n.naZemi) return false;
+  const c = n.smer > 0 ? Math.floor((n.x + n.w + 2) / T) : Math.floor((n.x - 2) / T);
+  const r = Math.floor((n.y + n.h + 2) / T);
+  const d = dlazdica(c, r);
+  return d !== '#' && d !== '=';
+}
+
+function aktualizujNepriatelov(dt) {
+  const hx = hrac.x + hrac.w / 2, hy = hrac.y + hrac.h / 2;
+
+  for (const n of nepriatelia) {
+    if (n.mrtvy) continue;
+    // Nepriatelia ďaleko od obrazovky spia (šetrí to výkon)
+    if (Math.abs(n.x - hrac.x) > SIRKA * 1.2 && n.typ !== 'boss') continue;
+
+    n.blik -= dt; n.odhod -= dt; n.cas += dt; n.casovac -= dt;
+    const dx = hx - (n.x + n.w / 2);
+    const dy = hy - (n.y + n.h / 2);
+    const vzdialenost = Math.hypot(dx, dy);
+
+    if (n.typ === 'lezun') {
+      // Lezúň: chodí sem a tam, otočí sa pri stene alebo okraji
+      if (n.odhod <= 0) n.vx = n.smer * n.rychlost;
+      n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+      pohybTela(n, dt, false);
+      if (n.odhod <= 0 && (n.narazil || jeOkraj(n))) n.smer *= -1;
+    }
+
+    else if (n.typ === 'musica') {
+      // Mušica: lieta, a keď ťa zbadá, letí k tebe
+      if (n.odhod <= 0) {
+        if (vzdialenost < 330) {
+          n.vx = dx / vzdialenost * n.rychlost;
+          n.vy = dy / vzdialenost * n.rychlost;
+        } else {
+          n.vx = Math.cos(n.cas * 0.8) * 40 + (n.domovX - (n.x + n.w / 2)) * 0.5;
+          n.vy = Math.sin(n.cas * 2) * 40 + (n.domovY - n.y) * 0.5;
+        }
+      } else { n.vx *= 0.9; n.vy *= 0.9; }
+      pohybTela(n, dt, true);
+    }
+
+    else if (n.typ === 'pluvac') {
+      // Pľuvač: stojí na mieste a pľuje na teba jedovaté gule
+      n.vx = 0;
+      n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+      pohybTela(n, dt, false);
+      n.smer = dx > 0 ? 1 : -1;
+      n.nabijanie -= dt;
+      if (vzdialenost < 480 && n.nabijanie <= 0) {
+        n.nabijanie = 2.2 / n.nasobok;
+        const rychlostStrely = 230 * n.nasobok;
+        const sx = n.x + n.w / 2, sy = n.y + 8;
+        const u = Math.atan2(hy - sy, hx - sx);
+        strely.push({ x: sx, y: sy, vx: Math.cos(u) * rychlostStrely, vy: Math.sin(u) * rychlostStrely,
+                      r: 7, hracova: false, zivot: 4, farba: '#9dff7a' });
+        zvuk(200, 0.1, 'sine', 0.04);
+      }
+    }
+
+    else if (n.typ === 'straznik') {
+      // Strážnik: hliadkuje, a keď ťa uvidí, rozbehne sa proti tebe
+      if (n.odhod <= 0) {
+        if (n.faza === 'hliadka') {
+          n.vx = n.smer * n.rychlost * 0.6;
+          if (Math.abs(dx) < 320 && Math.abs(dy) < 80) { n.faza = 'pripravuje'; n.casovac = 0.55; n.smer = dx > 0 ? 1 : -1; }
+        } else if (n.faza === 'pripravuje') {
+          n.vx = 0;
+          if (n.casovac <= 0) { n.faza = 'utok'; n.casovac = 0.9; }
+        } else if (n.faza === 'utok') {
+          n.vx = n.smer * n.rychlost * 4.5;
+          if (n.casovac <= 0) { n.faza = 'oddych'; n.casovac = 0.9; }
+        } else if (n.faza === 'oddych') {
+          n.vx = 0;
+          if (n.casovac <= 0) n.faza = 'hliadka';
+        }
+      }
+      n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+      // pred okrajom zastane
+      if (n.odhod <= 0 && jeOkraj(n)) {
+        if (n.faza === 'utok') { n.faza = 'oddych'; n.casovac = 0.9; }
+        n.smer *= -1; n.vx = 0;
+      }
+      pohybTela(n, dt, false);
+      if (n.narazil && n.odhod <= 0) {
+        if (n.faza === 'utok') { n.faza = 'oddych'; n.casovac = 0.9; otrasy = 5; }
+        n.smer *= -1;
+      }
+    }
+
+    else if (n.typ === 'boss') {
+      aktualizujBossa(n, dt, dx, dy);
+    }
+
+    // Spadol do priepasti? Zmizne (bez bodov).
+    if (n.y > RIADKY * T + 100) n.mrtvy = true;
+
+    // Dotyk s hráčom bolí
+    if (!n.mrtvy && prekryv(hrac, n)) zranHraca(1, n.x + n.w / 2);
+  }
+  nepriatelia = nepriatelia.filter(n => !n.mrtvy);
+}
+
+// Matka hmly – veľký nepriateľ na konci hry
+function aktualizujBossa(n, dt, dx, dy) {
+  if (n.faza === 'spi') {
+    if (Math.abs(dx) < 480) {
+      n.faza = 'cakaj'; n.casovac = 1.2;
+      zobrazHlasku('The Mist Mother awakens!');
+      otrasy = 14; zvuk(60, 1.0, 'sawtooth', 0.08);
+    }
+  } else {
+    const zurivost = n.hp < n.maxHp / 2 ? 0.65 : 1;  // keď má málo životov, je rýchlejšia
+    if (n.faza === 'skok' && n.naZemi && n.vy === 0) {
+      n.faza = 'cakaj'; n.casovac = 0.8 * zurivost; otrasy = 12;
+      for (let i = 0; i < 20; i++) pridajCasticu(n.x + rnd(0, n.w), n.y + n.h, rnd(-200, 200), rnd(-200, -40), '#ff9aa8', 0.6, 4);
+      zvuk(80, 0.3, 'sawtooth', 0.07);
+    }
+    if (n.faza === 'cakaj' && n.casovac <= 0) {
+      const nahoda = Math.random();
+      if (nahoda < 0.45) {
+        n.faza = 'skok'; n.vy = -720;
+        n.vx = Math.max(-340, Math.min(340, dx * 1.3));
+      } else if (nahoda < 0.85) {
+        n.faza = 'strelba'; n.casovac = 0.5; n.salvy = 3;
+      } else {
+        // privolá dve mušice
+        for (let i = 0; i < 2; i++) {
+          const m = vytvorNepriatela('f', n.x + n.w / 2 + (i ? 60 : -60), n.y, 1.5, 1.3);
+          nepriatelia.push(m);
+        }
+        zobrazHlasku('The Mist Mother calls for help!');
+        n.faza = 'cakaj'; n.casovac = 1.4 * zurivost;
+      }
+    }
+    if (n.faza === 'strelba') {
+      n.vx = 0;
+      if (n.casovac <= 0) {
+        const sx = n.x + n.w / 2, sy = n.y + 24;
+        const uhol = Math.atan2(dy, dx);
+        for (let i = -2; i <= 2; i++) {
+          const u = uhol + i * 0.22;
+          strely.push({ x: sx, y: sy, vx: Math.cos(u) * 250, vy: Math.sin(u) * 250, r: 8, hracova: false, zivot: 4, farba: '#ff6b8a' });
+        }
+        zvuk(240, 0.15, 'sine', 0.05);
+        n.salvy--;
+        n.casovac = 0.45 * zurivost;
+        if (n.salvy <= 0) { n.faza = 'cakaj'; n.casovac = 1.0 * zurivost; }
+      }
+    }
+  }
+  n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+  if (n.naZemi && n.faza !== 'skok') n.vx *= 0.8;
+  pohybTela(n, dt, true);
+  // Boss neopustí svoju arénu
+  n.x = Math.max(n.domovX - 16 * T, Math.min(n.domovX + 6 * T, n.x));
+}
+
+function zasiahniNepriatela(n, poskodenie, smerX, silaOdhodenia) {
+  n.hp -= poskodenie;
+  n.blik = 0.12;
+  if (n.typ !== 'boss' && n.typ !== 'pluvac') {
+    n.odhod = 0.15;
+    n.vx = smerX * silaOdhodenia;
+    if (n.typ === 'musica') n.vy = -80;
+  }
+  iskry(n.x + n.w / 2, n.y + n.h / 2, '#ffffff', 6);
+  // číslo poškodenia vyletí nad nepriateľa
+  castice.push({ x: n.x + n.w / 2, y: n.y - 4, vx: 0, vy: -60, zivot: 0.7, maxZivot: 0.7, text: '-' + poskodenie, farba: '#ffd56b', velkost: 14, bezGravitacie: true });
+  if (n.hp <= 0) zabiNepriatela(n);
+}
+
+function zabiNepriatela(n) {
+  n.mrtvy = true;
+  stav.skore += n.body;
+  stav.zabitia++;
+  for (let i = 0; i < 18; i++) pridajCasticu(n.x + n.w / 2, n.y + n.h / 2, rnd(-220, 220), rnd(-260, 60), '#c9d4ff', 0.7, rnd(2, 5));
+  castice.push({ x: n.x + n.w / 2, y: n.y - 18, vx: 0, vy: -40, zivot: 1, maxZivot: 1, text: '+' + n.body, farba: '#9fe3ff', velkost: 16, bezGravitacie: true });
+  // vypadnú mince
+  const pocet = n.mince * (ma('stastie2') ? 2 : 1);
+  for (let i = 0; i < pocet; i++) {
+    mincePole.push({ x: n.x + n.w / 2 - 7, y: n.y, w: 14, h: 14, vx: rnd(-140, 140), vy: rnd(-380, -220), pada: true });
+  }
+  // Zberač duší
+  if (ma('stastie3') && stav.zabitia % 8 === 0 && hrac.hp < maxZivotov()) {
+    hrac.hp += 1;
+    zobrazHlasku('Soul Catcher: +½ heart');
+  }
+  zvuk(180, 0.15, 'square', 0.04);
+  if (n.typ === 'boss') {
+    otrasy = 20;
+    if (brana) brana.otvorena = true;
+    zobrazHlasku('The Mist Mother is defeated! The gate is open.');
+    for (let i = 0; i < 60; i++) pridajCasticu(n.x + n.w / 2, n.y + n.h / 2, rnd(-400, 400), rnd(-400, 100), '#ff9aa8', 1.2, rnd(3, 6));
+  }
+}
+
+
+// =====================================================================
+// 13. STRELY, MINCE, LAMPY, BRÁNA, ČASTICE
+// =====================================================================
+function aktualizujStrely(dt) {
+  for (const s of strely) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.zivot -= dt;
+    // náraz do steny
+    if (jePevna(Math.floor(s.x / T), Math.floor(s.y / T))) { s.zivot = 0; iskry(s.x, s.y, s.farba, 5); continue; }
+    const kruh = { x: s.x - s.r, y: s.y - s.r, w: s.r * 2, h: s.r * 2 };
+    if (s.hracova) {
+      for (const n of nepriatelia) {
+        if (!n.mrtvy && prekryv(kruh, n)) {
+          zasiahniNepriatela(n, s.poskodenie, Math.sign(s.vx) || 1, 160);
+          s.zivot = 0; break;
+        }
+      }
+    } else if (prekryv(kruh, hrac)) {
+      if (zranHraca(1, s.x)) s.zivot = 0;
+    }
+  }
+  strely = strely.filter(s => s.zivot > 0);
+}
+
+function aktualizujMince(dt) {
+  const hx = hrac.x + hrac.w / 2, hy = hrac.y + hrac.h / 2;
+  for (const m of mincePole) {
+    const dx = hx - (m.x + 7), dy = hy - (m.y + 7);
+    const vzd = Math.hypot(dx, dy);
+    if (ma('stastie1') && vzd < 170) {
+      // Magnet: minca letí k hráčovi
+      m.x += dx / vzd * 420 * dt; m.y += dy / vzd * 420 * dt; m.pada = false;
+    } else if (m.pada) {
+      m.vy = Math.min(m.vy + GRAVITACIA * dt, MAX_PAD);
+      pohybTela(m, dt, false);
+      if (m.naZemi) m.vx *= 0.85;
+      if (m.y > RIADKY * T + 50) m.zobrata = true;
+    }
+    if (prekryv(m, hrac)) {
+      m.zobrata = true;
+      stav.mince++; stav.skore += 10;
+      zvuk(1200 + Math.random() * 200, 0.06, 'sine', 0.04);
+      iskry(m.x + 7, m.y + 7, '#ffd56b', 5);
+    }
+  }
+  mincePole = mincePole.filter(m => !m.zobrata);
+}
+
+function aktualizujLampy() {
+  for (const l of lampy) {
+    const oblast = { x: l.x - 26, y: l.y - 90, w: 52, h: 90 };
+    if (prekryv(hrac, oblast)) {
+      // Spawn point doplní všetky srdiečka
+      if (hrac.hp < maxZivotov()) {
+        hrac.hp = maxZivotov();
+        zobrazHlasku('Hearts refilled!');
+        zvuk(880, 0.3, 'sine', 0.05);
+        for (let i = 0; i < 24; i++) pridajCasticu(hrac.x + hrac.w / 2, hrac.y + hrac.h / 2, rnd(-150, 150), rnd(-250, 0), '#ffd98a', 0.8, 3);
+      }
+      if (!l.aktivna) {
+        lampy.forEach(x => x.aktivna = false);
+        l.aktivna = true;
+        if (hrac.hp >= maxZivotov()) zobrazHlasku('Lamp lit');
+        zvuk(660, 0.25, 'sine', 0.05);
+      }
+    }
+  }
+  // Brána – koniec levelu
+  if (brana && brana.otvorena && prekryv(hrac, brana)) levelDokonceny();
+}
+
+function pridajCasticu(x, y, vx, vy, farba, zivot, velkost) {
+  castice.push({ x, y, vx, vy, farba, zivot, maxZivot: zivot, velkost });
+}
+function iskry(x, y, farba, pocet) {
+  for (let i = 0; i < pocet; i++) pridajCasticu(x, y, rnd(-180, 180), rnd(-180, 120), farba, 0.35, 2.5);
+}
+function aktualizujCastice(dt) {
+  for (const c of castice) {
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    if (!c.bezGravitacie) c.vy += 500 * dt;
+    c.zivot -= dt;
+  }
+  castice = castice.filter(c => c.zivot > 0);
+}
+
+// Náhodné číslo od a do b
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+function zobrazHlasku(text) { stav.hlaska = text; stav.hlaskaCas = 2.2; }
+
+
+// =====================================================================
+// 14. PRIEBEH HRY – štart, levely, koniec
+// =====================================================================
+function novaHra(postava) {
+  stav.postava = postava;
+  stav.skore = 0; stav.mince = 0; stav.skilly = []; stav.zabitia = 0;
+  spustiLevel(0);
+}
+
+function spustiLevel(index) {
+  stav.level = index;
+  const start = postavLevel(index);
+  hrac = vytvorHraca(start);
+  stav.casLevelu = 0;
+  stav.banner = 3;
+  stav.umiera = 0;
+  kamera.x = Math.max(0, hrac.x - SIRKA / 2);
+  stav.obrazovka = 'hra';
+  ukazObrazovku(null);
+}
+
+function levelDokonceny() {
+  // bonus za level + bonus za rýchlosť (čím rýchlejšie, tým viac)
+  const bonusLevel = 500 * (stav.level + 1);
+  const bonusCas = Math.max(0, Math.round((300 - stav.casLevelu) * 3));
+  stav.skore += bonusLevel + bonusCas;
+  zvuk(523, 0.15, 'triangle', 0.05); setTimeout(() => zvuk(784, 0.3, 'triangle', 0.05), 150);
+
+  if (stav.level >= LEVELY.length - 1) { koniecHry(true); return; }
+
+  stav.obrazovka = 'obchod';
+  document.getElementById('obchodNadpis').textContent = 'Level ' + (stav.level + 1) + ' complete!';
+  document.getElementById('obchodInfo').innerHTML =
+    'Time: ' + formatCasu(stav.casLevelu) + ' · Level bonus: ' + bonusLevel + ' · Speed bonus: ' + bonusCas +
+    '<br>Total score: <b>' + stav.skore + '</b> · Spend your coins on new skills:';
+  document.getElementById('tlacDalsiLevel').textContent = 'Continue to level ' + (stav.level + 2) + ': ' + LEVELY[stav.level + 1].nazov;
+  vykresliStrom();
+  ukazObrazovku('obchod');
+}
+
+function koniecHry(vyhra) {
+  stav.obrazovka = 'koniec';
+  const zaznam = {
+    id: Date.now(),
+    meno: stav.meno,
+    postava: POSTAVY[stav.postava].meno,
+    skore: stav.skore,
+    level: vyhra ? 'all ★' : String(stav.level + 1),
+    datum: new Date().toLocaleDateString('en-GB'),
+  };
+  const rebricek = ulozDoRebricka(zaznam);
+  const poradie = rebricek.findIndex(z => z.id === zaznam.id);
+  document.getElementById('koniecNadpis').textContent = vyhra ? 'Victory! The mist is gone.' : 'You fell in the depths...';
+  document.getElementById('koniecInfo').innerHTML = bezpecnyText(stav.meno) + ', your score is <b>' + stav.skore + '</b>. ' +
+    (poradie >= 0 ? 'You are #' + (poradie + 1) + ' on the leaderboard!' : 'Not enough for the top 10 this time.');
+  document.getElementById('koniecRebricek').innerHTML = tabulkaRebricka(rebricek, zaznam.id);
+  ukazObrazovku('koniec');
+}
+
+function zapniPauzu() { stav.obrazovka = 'pauza'; ukazObrazovku('pauza'); }
+function vypniPauzu() { stav.obrazovka = 'hra'; ukazObrazovku(null); }
+
+function formatCasu(s) {
+  const m = Math.floor(s / 60), sek = Math.floor(s % 60);
+  return m + ':' + String(sek).padStart(2, '0');
+}
+
+
+// =====================================================================
+// 15. REBRÍČEK – ukladá sa v prehliadači (localStorage)
+// =====================================================================
+const KLUC_REBRICKA = 'hmlisteHlbiny_rebricek';
+let rebricekVPamati = [];   // záloha, keby prehliadač nedovolil ukladať
+
+function nacitajRebricek() {
+  try {
+    const data = localStorage.getItem(KLUC_REBRICKA);
+    return data ? JSON.parse(data) : rebricekVPamati;
+  } catch (e) { return rebricekVPamati; }
+}
+
+function ulozDoRebricka(zaznam) {
+  const zoznam = nacitajRebricek();
+  zoznam.push(zaznam);
+  zoznam.sort((a, b) => b.skore - a.skore);   // najvyššie skóre hore
+  const top10 = zoznam.slice(0, 10);
+  rebricekVPamati = top10;
+  try { localStorage.setItem(KLUC_REBRICKA, JSON.stringify(top10)); } catch (e) { }
+  return top10;
+}
+
+// Ochrana: meno hráča zobrazíme ako obyčajný text, nie ako HTML
+function bezpecnyText(t) {
+  return String(t).replace(/[&<>"']/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
+}
+
+function tabulkaRebricka(zoznam, zvyraznitId) {
+  if (zoznam.length === 0) return '<p>Nobody here yet. Be the first!</p>';
+  let html = '<table><tr><th>#</th><th>Name</th><th>Character</th><th>Level</th><th>Score</th><th>Date</th></tr>';
+  zoznam.forEach((z, i) => {
+    html += '<tr' + (z.id === zvyraznitId ? ' class="ty"' : '') + '><td>' + (i + 1) + '.</td><td>' + bezpecnyText(z.meno) +
+      '</td><td>' + bezpecnyText(z.postava) + '</td><td>' + bezpecnyText(z.level) + '</td><td>' + z.skore + '</td><td>' + bezpecnyText(z.datum) + '</td></tr>';
+  });
+  return html + '</table>';
+}
+
+
+// =====================================================================
+// 16. OBRAZOVKY A TLAČIDLÁ (HTML okolo hry)
+// =====================================================================
+function ukazObrazovku(id) {
+  document.querySelectorAll('.obrazovka').forEach(o => o.classList.remove('aktivna'));
+  if (id) document.getElementById(id).classList.add('aktivna');
+  // keď sa vraciame do hry, zrušíme "zameranie" tlačidla, aby ho medzerník znova nestlačil
+  else if (document.activeElement) document.activeElement.blur();
+}
+
+function klikHrat() {
+  const meno = document.getElementById('vstupMeno').value.trim();
+  if (!meno) { document.getElementById('chybaMeno').textContent = 'Type your name first.'; return; }
+  document.getElementById('chybaMeno').textContent = '';
+  stav.meno = meno;
+  try { localStorage.setItem('hmlisteHlbiny_meno', meno); } catch (e) { }
+  stav.obrazovka = 'vyber';
+  ukazObrazovku('vyber');
+}
+
+document.getElementById('tlacHrat').onclick = klikHrat;
+document.getElementById('tlacRebricek').onclick = () => {
+  document.getElementById('tabulkaRebricka').innerHTML = tabulkaRebricka(nacitajRebricek());
+  stav.obrazovka = 'rebricek'; ukazObrazovku('rebricek');
+};
+document.getElementById('spatZRebricka').onclick = () => { stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
+document.getElementById('spatZVyberu').onclick = () => { stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
+document.getElementById('tlacPokracovat').onclick = vypniPauzu;
+document.getElementById('tlacVzdat').onclick = () => koniecHry(false);
+document.getElementById('tlacDalsiLevel').onclick = () => spustiLevel(stav.level + 1);
+document.getElementById('tlacZnova').onclick = () => { stav.obrazovka = 'vyber'; ukazObrazovku('vyber'); };
+document.getElementById('tlacMenu').onclick = () => { mapa = null; pripravPozadie(0, 20000); stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
+
+// Zapamätané meno z minula
+try { document.getElementById('vstupMeno').value = localStorage.getItem('hmlisteHlbiny_meno') || ''; } catch (e) { }
+
+// Karty postáv – každá má malé plátno s obrázkom postavy
+const nahladyPostav = [];
+for (const kluc in POSTAVY) {
+  const p = POSTAVY[kluc];
+  const karta = document.createElement('div');
+  karta.className = 'karta';
+  const nahlad = document.createElement('canvas');
+  nahlad.width = 140; nahlad.height = 120;
+  nahladyPostav.push({ platno: nahlad, typ: kluc });
+  karta.appendChild(nahlad);
+  let staty = '';
+  for (const [nazov, hodnota] of [['Speed', p.statistiky.rychlost], ['Power', p.statistiky.sila], ['Range', p.statistiky.dosah]]) {
+    staty += '<div class="stat"><span>' + nazov + '</span><i style="width:' + (hodnota * 30) + 'px"></i></div>';
+  }
+  karta.insertAdjacentHTML('beforeend', '<h3>' + p.meno + '</h3><p>' + p.popis + '</p>' + staty);
+  karta.onclick = () => novaHra(kluc);
+  document.getElementById('karty').appendChild(karta);
+}
+
+function vykresliStrom() {
+  const strom = document.getElementById('strom');
+  strom.innerHTML = '';
+  for (const vetva of ['Power', 'Agility', 'Life', 'Luck']) {
+    const stlpec = document.createElement('div');
+    stlpec.className = 'vetva';
+    stlpec.innerHTML = '<h3>' + vetva + '</h3>';
+    for (const s of SKILLY.filter(x => x.vetva === vetva)) {
+      const tlacidlo = document.createElement('button');
+      tlacidlo.className = 'skill';
+      const kupeny = ma(s.id);
+      const dostupny = !s.potrebuje || ma(s.potrebuje);
+      if (kupeny) tlacidlo.classList.add('kupeny');
+      else if (!dostupny) tlacidlo.classList.add('zamknuty');
+      else if (stav.mince < s.cena) tlacidlo.classList.add('drahy');
+      tlacidlo.innerHTML = '<b>' + s.nazov + '</b><span>' + s.popis + '</span><em>' + (kupeny ? '✔ owned' : s.cena + ' coins') + '</em>';
+      tlacidlo.onclick = () => {
+        if (!kupeny && dostupny && stav.mince >= s.cena) {
+          stav.mince -= s.cena;
+          stav.skilly.push(s.id);
+          zvuk(700, 0.15, 'triangle', 0.05);
+          vykresliStrom();
+        }
+      };
+      stlpec.appendChild(tlacidlo);
+    }
+    strom.appendChild(stlpec);
+  }
+  document.getElementById('obchodMince').textContent = stav.mince;
+}
+
+
+// =====================================================================
+// 17. KRESLENIE – pozadie
+// =====================================================================
+// Generátor "náhodných" čísel, ktorý dá zakaždým rovnaké výsledky (podľa semienka)
+function generator(semienko) {
+  return function () { semienko = (semienko * 16807) % 2147483647; return (semienko - 1) / 2147483646; };
+}
+
+function pripravPozadie(indexLevelu, sirka) {
+  const nahoda = generator(1234 + indexLevelu * 77);
+  pozadie = { daleko: [], stredne: [], farby: LEVELY[indexLevelu].farby, svetielka: [] };
+  for (let x = -200; x < sirka * 0.25 + SIRKA + 200; x += 40 + nahoda() * 80) {
+    pozadie.daleko.push({ x, w: 40 + nahoda() * 90, h: 60 + nahoda() * 200, hore: nahoda() < 0.5 });
+  }
+  for (let x = -200; x < sirka * 0.5 + SIRKA + 200; x += 120 + nahoda() * 220) {
+    pozadie.stredne.push({ x, w: 30 + nahoda() * 50, h: 200 + nahoda() * 340, hore: nahoda() < 0.5 });
+  }
+  for (let i = 0; i < 50; i++) pozadie.svetielka.push({ x: nahoda() * SIRKA, y: nahoda() * VYSKA, r: 1 + nahoda() * 2, rychlost: 6 + nahoda() * 18, faza: nahoda() * 10 });
+}
+
+function kresliPozadie() {
+  const f = pozadie.farby;
+  const g = ctx.createLinearGradient(0, 0, 0, VYSKA);
+  g.addColorStop(0, f.obloha);
+  g.addColorStop(1, '#020308');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SIRKA, VYSKA);
+
+  // Vzdialené kvaple (pohybujú sa pomaly = vyzerajú ďaleko)
+  ctx.fillStyle = f.daleko;
+  for (const s of pozadie.daleko) {
+    const x = s.x - kamera.x * 0.25;
+    if (x + s.w < 0 || x > SIRKA) continue;
+    ctx.beginPath();
+    if (s.hore) { ctx.moveTo(x, 0); ctx.lineTo(x + s.w, 0); ctx.lineTo(x + s.w / 2, s.h); }
+    else { ctx.moveTo(x, VYSKA); ctx.lineTo(x + s.w, VYSKA); ctx.lineTo(x + s.w / 2, VYSKA - s.h); }
+    ctx.fill();
+  }
+  // Bližšie stĺpy
+  ctx.fillStyle = f.stredne;
+  for (const s of pozadie.stredne) {
+    const x = s.x - kamera.x * 0.5;
+    if (x + s.w < 0 || x > SIRKA) continue;
+    ctx.beginPath();
+    if (s.hore) { ctx.moveTo(x - 10, 0); ctx.lineTo(x + s.w + 10, 0); ctx.lineTo(x + s.w * 0.7, s.h); ctx.lineTo(x + s.w * 0.3, s.h); }
+    else { ctx.moveTo(x - 10, VYSKA); ctx.lineTo(x + s.w + 10, VYSKA); ctx.lineTo(x + s.w * 0.7, VYSKA - s.h); ctx.lineTo(x + s.w * 0.3, VYSKA - s.h); }
+    ctx.fill();
+  }
+  // Poletujúce svetielka (spóry)
+  for (const s of pozadie.svetielka) {
+    let x = (s.x - kamera.x * 0.7) % SIRKA; if (x < 0) x += SIRKA;
+    let y = (s.y - celkovyCas * s.rychlost) % VYSKA; if (y < 0) y += VYSKA;
+    ctx.globalAlpha = 0.3 + 0.3 * Math.sin(celkovyCas * 2 + s.faza);
+    ctx.fillStyle = f.akcent;
+    ctx.beginPath(); ctx.arc(x, y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Hmla a tmavé okraje obrazovky (vytvárajú atmosféru)
+let vineta = null;
+function kresliHmluAVinetu() {
+  for (let i = 0; i < 3; i++) {
+    const x = ((i * 420 - kamera.x * 0.8 + celkovyCas * (12 + i * 6)) % (SIRKA + 600)) - 300;
+    const y = VYSKA - 120 + Math.sin(celkovyCas * 0.3 + i) * 30;
+    const g = ctx.createRadialGradient(x, y, 10, x, y, 320);
+    g.addColorStop(0, 'rgba(180,200,240,0.07)');
+    g.addColorStop(1, 'rgba(180,200,240,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 320, y - 320, 640, 640);
+  }
+  if (!vineta) {
+    vineta = ctx.createRadialGradient(SIRKA / 2, VYSKA / 2, VYSKA * 0.35, SIRKA / 2, VYSKA / 2, SIRKA * 0.65);
+    vineta.addColorStop(0, 'rgba(0,0,0,0)');
+    vineta.addColorStop(1, 'rgba(0,0,0,0.75)');
+  }
+  ctx.fillStyle = vineta;
+  ctx.fillRect(0, 0, SIRKA, VYSKA);
+}
+
+
+// =====================================================================
+// 18. KRESLENIE – mapa, predmety
+// =====================================================================
+// "Náhodné" číslo pre každú dlaždicu – vždy rovnaké, aby textúra neblikala
+function hash(c, r) {
+  let n = Math.imul(c, 374761393) + Math.imul(r, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function kresliMapu() {
+  const f = pozadie.farby;
+  const prvy = Math.max(0, Math.floor(kamera.x / T) - 1);
+  const posledny = Math.min(mapa[0].length - 1, Math.floor((kamera.x + SIRKA) / T) + 1);
+  for (let r = 0; r < RIADKY; r++) {
+    for (let c = prvy; c <= posledny; c++) {
+      const d = mapa[r][c];
+      const x = c * T, y = r * T;
+      if (d === '#') {
+        ctx.fillStyle = '#161d2e';
+        ctx.fillRect(x, y, T, T);
+        // textúra kameňa
+        const h = hash(c, r);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(x + h * 20, y + 6 + h * 14, 8 + h * 8, 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fillRect(x + 4 + (1 - h) * 16, y + 20, 6, 3);
+        // horná hrana s machom, ak je nad kockou prázdno
+        if (!jePevna(c, r - 1)) {
+          ctx.fillStyle = '#2c3954';
+          ctx.fillRect(x, y, T, 5);
+          ctx.fillStyle = f.mach;
+          for (let i = 0; i < 4; i++) {
+            const hh = hash(c * 4 + i, r);
+            ctx.fillRect(x + i * 9 + hh * 4, y - 2 - hh * 3, 3, 3 + hh * 4);
+          }
+        }
+        // spodná hrana – visiace korene
+        if (!jePevna(c, r + 1) && r < RIADKY - 1 && hash(c, r + 7) < 0.4) {
+          ctx.strokeStyle = 'rgba(120,130,160,0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(x + 18, y + T);
+          ctx.quadraticCurveTo(x + 14, y + T + 10, x + 20 + Math.sin(celkovyCas + c) * 2, y + T + 18 + hash(c, r) * 10);
+          ctx.stroke();
+        }
+      } else if (d === '=') {
+        // doska
+        ctx.fillStyle = '#3b3140';
+        ctx.fillRect(x, y, T, 10);
+        ctx.fillStyle = '#5c4d63';
+        ctx.fillRect(x, y, T, 3);
+        ctx.fillStyle = '#2a222e';
+        ctx.fillRect(x + 6, y + 10, 3, 6); ctx.fillRect(x + T - 9, y + 10, 3, 6);
+      } else if (d === '^') {
+        // bodce
+        ctx.fillStyle = '#c9cbd8';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x + i * 12, y + T);
+          ctx.lineTo(x + i * 12 + 6, y + T * 0.35);
+          ctx.lineTo(x + i * 12 + 12, y + T);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x + i * 12 + 6, y + T * 0.35);
+          ctx.lineTo(x + i * 12 + 12, y + T);
+          ctx.lineTo(x + i * 12 + 6, y + T);
+          ctx.fill();
+        }
+      }
+    }
+  }
+}
+
+function kresliMince() {
+  for (const m of mincePole) {
+    const cx = m.x + 7, cy = m.y + 7 + (m.pada ? 0 : Math.sin(celkovyCas * 3 + m.x) * 2);
+    const sirka = Math.abs(Math.cos(celkovyCas * 3 + m.x * 0.1)) * 7 + 1;
+    ctx.fillStyle = 'rgba(255,213,107,0.15)';
+    ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8b33f';
+    ctx.beginPath(); ctx.ellipse(cx, cy, sirka, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe9a6';
+    ctx.beginPath(); ctx.ellipse(cx - sirka * 0.25, cy - 2, sirka * 0.35, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function kresliLampy() {
+  for (const l of lampy) {
+    const svetlo = l.aktivna ? '#ffcf6b' : '#7fa8d8';
+    // žiara
+    const g = ctx.createRadialGradient(l.x, l.y - 70, 4, l.x, l.y - 70, l.aktivna ? 140 : 80);
+    g.addColorStop(0, l.aktivna ? 'rgba(255,200,100,0.35)' : 'rgba(127,168,216,0.18)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(l.x - 150, l.y - 220, 300, 260);
+    // stĺp
+    ctx.fillStyle = '#2b2f3d';
+    ctx.fillRect(l.x - 3, l.y - 62, 6, 62);
+    ctx.fillRect(l.x - 12, l.y - 4, 24, 4);
+    // lampa
+    ctx.fillStyle = '#3a3f52';
+    ctx.fillRect(l.x - 11, l.y - 84, 22, 4);
+    ctx.fillStyle = svetlo;
+    ctx.globalAlpha = 0.8 + Math.sin(celkovyCas * 4) * 0.15;
+    ctx.fillRect(l.x - 8, l.y - 80, 16, 18);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#3a3f52'; ctx.lineWidth = 2;
+    ctx.strokeRect(l.x - 8, l.y - 80, 16, 18);
+  }
+}
+
+function kresliBranu() {
+  if (!brana) return;
+  const b = brana;
+  const g = ctx.createRadialGradient(b.x + 30, b.y + 50, 5, b.x + 30, b.y + 50, 90);
+  g.addColorStop(0, b.otvorena ? 'rgba(220,240,255,0.5)' : 'rgba(255,90,110,0.25)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(b.x - 70, b.y - 50, 200, 200);
+  // oblúk
+  ctx.fillStyle = '#2b3246';
+  ctx.fillRect(b.x - 10, b.y + 10, 12, b.h - 10);
+  ctx.fillRect(b.x + b.w - 2, b.y + 10, 12, b.h - 10);
+  ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + 22, b.w / 2 + 10, Math.PI, 0); ctx.lineTo(b.x + b.w - 2, b.y + 22); ctx.arc(b.x + b.w / 2, b.y + 22, b.w / 2 - 2, 0, Math.PI, true); ctx.fill();
+  // vnútro
+  ctx.fillStyle = b.otvorena ? 'rgba(200,230,255,' + (0.35 + Math.sin(celkovyCas * 3) * 0.1) + ')' : 'rgba(40,10,20,0.8)';
+  ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + 22, b.w / 2 - 2, Math.PI, 0); ctx.lineTo(b.x + b.w - 2, b.y + b.h); ctx.lineTo(b.x + 2, b.y + b.h); ctx.fill();
+  if (!b.otvorena) {
+    ctx.fillStyle = '#555c70';
+    for (let i = 0; i < 5; i++) ctx.fillRect(b.x + 6 + i * 11, b.y + 4, 4, b.h - 4);
+  }
+}
+
+function kresliStrely() {
+  for (const s of strely) {
+    ctx.fillStyle = s.farba;
+    ctx.shadowColor = s.farba; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function kresliCastice() {
+  for (const c of castice) {
+    ctx.globalAlpha = Math.max(0, c.zivot / c.maxZivot);
+    if (c.text) {
+      ctx.fillStyle = c.farba;
+      ctx.font = 'bold ' + c.velkost + 'px Georgia';
+      ctx.textAlign = 'center';
+      ctx.fillText(c.text, c.x, c.y);
+    } else {
+      ctx.fillStyle = c.farba;
+      ctx.fillRect(c.x - c.velkost / 2, c.y - c.velkost / 2, c.velkost, c.velkost);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+}
+
+
+// =====================================================================
+// 19. KRESLENIE – postavy
+//    (x, y) je bod medzi nohami postavy, smer 1 = doprava, -1 = doľava
+// =====================================================================
+function kresliPostavu(c, typ, x, y, smer, cas, krok) {
+  c.save();
+  c.translate(x, y);
+  c.scale(smer, 1);
+  const hojdanie = Math.sin(krok * 14) * 2;   // pri chôdzi sa postava mierne hojdá
+
+  if (typ === 'tien') {
+    // SHADOW – fialový plášť s kapucňou, čierna tvár, biele oči, kosa v tvare polmesiaca
+    // nohy
+    c.fillStyle = '#0d0a14';
+    c.fillRect(-7, -8 + Math.max(0, hojdanie), 5, 8);
+    c.fillRect(2, -8 + Math.max(0, -hojdanie), 5, 8);
+    // kosa (rúčka + polmesiac) – za chrbtom
+    c.strokeStyle = '#3a2f45'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-8, -4); c.lineTo(-14, -50); c.stroke();
+    c.fillStyle = '#d9dcef'; c.shadowColor = '#b9a8ff'; c.shadowBlur = 8;
+    c.beginPath(); c.arc(-24, -50, 16, -1.3, 1.0); c.arc(-28, -50, 13, 0.9, -1.2, true); c.closePath(); c.fill();
+    c.shadowBlur = 0;
+    // plášť
+    c.fillStyle = '#3b1f5e';
+    c.beginPath(); c.moveTo(-14, -5); c.lineTo(13, -5); c.lineTo(9, -30); c.lineTo(-10, -30); c.closePath(); c.fill();
+    c.fillStyle = '#4e2a7a';
+    c.beginPath(); c.moveTo(-2, -5); c.lineTo(13, -5); c.lineTo(9, -30); c.lineTo(2, -30); c.closePath(); c.fill();
+    c.strokeStyle = '#a77bff'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-14, -5); c.lineTo(13, -5); c.stroke();
+    // kapucňa
+    c.fillStyle = '#4e2a7a';
+    c.beginPath(); c.arc(0, -37, 13, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(-8, -46); c.quadraticCurveTo(-10, -56, -4, -54); c.lineTo(4, -48); c.closePath(); c.fill();
+    // čierna tvár a biele svietiace oči
+    c.fillStyle = '#05040a';
+    c.beginPath(); c.ellipse(3, -36, 8, 9, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.shadowColor = '#d8c8ff'; c.shadowBlur = 8;
+    c.beginPath(); c.ellipse(1, -38, 1.8, 2.6, 0, 0, Math.PI * 2); c.ellipse(7, -38, 1.8, 2.6, 0, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+  }
+
+  else if (typ === 'iskra') {
+    // WIZARD – modrá róba, špicatý modrý klobúk, svetlá tvár, palica s ohnivou guľou
+    // róba
+    c.fillStyle = '#1f3f8f';
+    c.beginPath(); c.moveTo(-14, 0); c.lineTo(14, 0); c.lineTo(8, -30); c.lineTo(-8, -30); c.closePath(); c.fill();
+    c.fillStyle = '#2d56b8';
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(14, 0); c.lineTo(8, -30); c.lineTo(2, -30); c.closePath(); c.fill();
+    c.fillStyle = '#f0c04a';
+    c.fillRect(-14, -3, 28, 3);
+    // palica s ohnivou guľou
+    c.strokeStyle = '#7a5230'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(12, 0); c.lineTo(15, -46); c.stroke();
+    c.fillStyle = '#ffb030'; c.shadowColor = '#ff8a20'; c.shadowBlur = 16;
+    c.beginPath(); c.arc(15, -50, 5 + Math.sin(cas * 6) * 1, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff3b0';
+    c.beginPath(); c.arc(15, -50, 2, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    // svetlá tvár
+    c.fillStyle = '#d9dde6';
+    c.beginPath(); c.arc(1, -36, 9, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1a2240';
+    c.beginPath(); c.arc(1, -36, 1.8, 0, Math.PI * 2); c.arc(6, -36, 1.8, 0, Math.PI * 2); c.fill();
+    // špicatý klobúk so širokou strechou
+    c.fillStyle = '#2d56b8';
+    c.beginPath(); c.ellipse(0, -42, 17, 4, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(-10, -43); c.lineTo(10, -43);
+    c.quadraticCurveTo(2, -56, -4, -70); c.quadraticCurveTo(-6, -56, -10, -43); c.fill();
+    c.fillStyle = '#f0c04a';
+    c.fillRect(-9, -46, 18, 3);
+  }
+
+  else if (typ === 'kora') {
+    // KNIGHT – sivé brnenie, prilba s priezorom, veľký zahnutý meč
+    // nohy
+    c.fillStyle = '#4a4f5a';
+    c.fillRect(-10, -9 + Math.max(0, hojdanie), 7, 9);
+    c.fillRect(3, -9 + Math.max(0, -hojdanie), 7, 9);
+    // meč (zahnutá čepeľ) – za chrbtom
+    c.fillStyle = '#e4e8f0'; c.shadowColor = '#cfe0ff'; c.shadowBlur = 6;
+    c.beginPath(); c.moveTo(-14, -14); c.quadraticCurveTo(-30, -36, -18, -66); c.quadraticCurveTo(-22, -38, -9, -18); c.closePath(); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = '#6b5232'; c.fillRect(-17, -16, 10, 4);   // záštita
+    // brnenie
+    c.fillStyle = '#8a909c';
+    c.beginPath(); c.roundRect ? c.roundRect(-14, -36, 28, 29, 5) : c.rect(-14, -36, 28, 29); c.fill();
+    c.fillStyle = '#a7adb8';
+    c.fillRect(-14, -36, 28, 4);
+    c.fillStyle = '#6c717c';
+    c.fillRect(-14, -22, 28, 3);
+    c.fillStyle = '#c23b3b'; c.fillRect(-2, -32, 4, 9);   // znak na hrudi
+    c.fillStyle = '#9aa0ac';
+    c.fillRect(-17, -38, 11, 8); c.fillRect(6, -38, 11, 8);   // ramená
+    // prilba
+    c.fillStyle = '#9aa0ac';
+    c.beginPath(); c.arc(0, -46, 11, Math.PI, 0); c.lineTo(11, -37); c.lineTo(-11, -37); c.fill();
+    c.fillStyle = '#5c616b';
+    c.fillRect(-11, -47, 22, 3);
+    // priezor so svietiacou škárou
+    c.fillStyle = '#20242c';
+    c.fillRect(-4, -45, 14, 6);
+    c.fillStyle = '#9fd6ff'; c.shadowColor = '#9fd6ff'; c.shadowBlur = 8;
+    c.fillRect(0, -43, 9, 2);
+    c.shadowBlur = 0;
+    // chochol
+    c.fillStyle = '#c23b3b';
+    c.beginPath(); c.moveTo(-2, -57); c.quadraticCurveTo(-16, -60, -18, -48); c.quadraticCurveTo(-10, -54, -2, -53); c.fill();
+  }
+  c.restore();
+}
+
+// Efekt útoku (oblúk čepele, úder kladiva)
+function kresliUtok() {
+  const h = hrac;
+  if (h.utokCas <= 0 || stav.postava === 'iskra') return;
+  const sila = h.utokCas / 0.18;
+  const cx = h.x + h.w / 2, cy = h.y + h.h / 2;
+  const uhly = { vpravo: 0, vlavo: Math.PI, hore: -Math.PI / 2, dole: Math.PI / 2 };
+  const u = uhly[h.smerUtoku];
+  const kladivo = stav.postava === 'kora';
+  const polomer = kladivo ? 62 : 46;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha = sila;
+  ctx.strokeStyle = kladivo ? '#e4ecff' : '#c9a8ff';
+  ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 12;
+  ctx.lineWidth = kladivo ? 12 : 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, polomer, u - 1.0 + (1 - sila) * 0.6, u + 1.0 - (1 - sila) * 0.6);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, polomer - 10, u - 0.8, u + 0.8);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function kresliHraca() {
+  const h = hrac;
+  // počas nezraniteľnosti postava bliká
+  if (h.nezranitelnost > 0 && h.uskokCas <= 0 && Math.floor(celkovyCas * 12) % 2 === 0) return;
+  if (stav.umiera > 0) ctx.globalAlpha = Math.max(0, stav.umiera / 1.6);
+  // jemná žiara okolo hráča
+  const g = ctx.createRadialGradient(h.x + h.w / 2, h.y + h.h / 2, 5, h.x + h.w / 2, h.y + h.h / 2, 90);
+  g.addColorStop(0, 'rgba(200,220,255,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(h.x - 80, h.y - 70, 190, 190);
+  kresliPostavu(ctx, stav.postava, h.x + h.w / 2, h.y + h.h, h.smer, celkovyCas, h.animacia);
+  ctx.globalAlpha = 1;
+}
+
+
+// =====================================================================
+// 20. KRESLENIE – nepriatelia
+// =====================================================================
+function kresliNepriatelov() {
+  for (const n of nepriatelia) {
+    if (n.x + n.w < kamera.x - 50 || n.x > kamera.x + SIRKA + 50) continue;
+    const biely = n.blik > 0;   // po zásahu nepriateľ blikne nabielo
+    const cx = n.x + n.w / 2, spodok = n.y + n.h;
+    ctx.save();
+
+    if (n.typ === 'lezun') {
+      ctx.translate(cx, spodok); ctx.scale(n.smer, 1);
+      ctx.strokeStyle = '#1a1f2c'; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const k = Math.sin(n.cas * 12 + i * 2) * 3;
+        ctx.beginPath(); ctx.moveTo(-8 + i * 8, -6); ctx.lineTo(-10 + i * 8 + k, 0); ctx.stroke();
+      }
+      ctx.fillStyle = biely ? '#fff' : '#33405e';
+      ctx.beginPath(); ctx.ellipse(0, -10, 16, 12, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = biely ? '#fff' : '#26304a';
+      ctx.fillRect(-16, -10, 32, 4);
+      ctx.fillStyle = '#d8dce8';
+      ctx.beginPath(); ctx.ellipse(12, -8, 6, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff7a5a';
+      ctx.beginPath(); ctx.arc(14, -9, 2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    else if (n.typ === 'musica') {
+      ctx.translate(cx, n.y + n.h / 2);
+      const k = Math.sin(n.cas * 30) * 0.6;
+      ctx.fillStyle = 'rgba(200,220,255,0.35)';
+      ctx.beginPath(); ctx.ellipse(-8, -10, 10, 5, -0.6 + k, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8, -10, 10, 5, 0.6 - k, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = biely ? '#fff' : '#3d2f52';
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe36b'; ctx.shadowColor = '#ffe36b'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(Math.sign(hrac.x - n.x) * 3, -1, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    else if (n.typ === 'pluvac') {
+      ctx.translate(cx, spodok);
+      ctx.fillStyle = '#1f3326';
+      ctx.fillRect(-3, -14, 6, 14);
+      const nafuk = n.nabijanie < 0.4 ? 3 : 0;
+      ctx.fillStyle = biely ? '#fff' : '#2f5a3e';
+      ctx.beginPath(); ctx.ellipse(0, -22, 14 + nafuk, 12 + nafuk, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9dff7a'; ctx.shadowColor = '#9dff7a'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(n.smer * 6, -26, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(n.smer * 2, -17, 4, 2 + nafuk, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    else if (n.typ === 'straznik') {
+      ctx.translate(cx, spodok); ctx.scale(n.smer, 1);
+      const tras = n.faza === 'pripravuje' ? Math.sin(n.cas * 60) * 2 : 0;
+      ctx.translate(tras, 0);
+      ctx.fillStyle = '#1d1a26';
+      ctx.fillRect(-10, -10, 6, 10); ctx.fillRect(4, -10, 6, 10);
+      ctx.fillStyle = biely ? '#fff' : '#463d5c';
+      ctx.beginPath(); ctx.ellipse(0, -26, 15, 18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = biely ? '#fff' : '#5a4f74';
+      ctx.beginPath(); ctx.arc(2, -44, 9, 0, Math.PI * 2); ctx.fill();
+      // rohy
+      ctx.beginPath(); ctx.moveTo(-4, -50); ctx.lineTo(-12, -60); ctx.lineTo(-1, -52); ctx.fill();
+      // oko
+      ctx.fillStyle = n.faza === 'pripravuje' || n.faza === 'utok' ? '#ff3b3b' : '#ff9a6b';
+      ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+      ctx.fillRect(4, -46, 6, 3);
+      ctx.shadowBlur = 0;
+      // kopija
+      ctx.strokeStyle = '#a8a2b8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-6, -28); ctx.lineTo(30, -28); ctx.stroke();
+      ctx.fillStyle = '#d0cbe0';
+      ctx.beginPath(); ctx.moveTo(30, -33); ctx.lineTo(40, -28); ctx.lineTo(30, -23); ctx.fill();
+    }
+
+    else if (n.typ === 'boss') {
+      ctx.translate(cx, spodok);
+      const dych = Math.sin(n.cas * 2) * 3;
+      // hmlový obal
+      const g = ctx.createRadialGradient(0, -42, 10, 0, -42, 110);
+      g.addColorStop(0, 'rgba(255,120,140,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(-120, -160, 240, 180);
+      // chápadlá
+      ctx.strokeStyle = biely ? '#fff' : '#3a1622'; ctx.lineWidth = 6;
+      for (let i = 0; i < 6; i++) {
+        const zx = -40 + i * 16;
+        ctx.beginPath(); ctx.moveTo(zx, -20);
+        ctx.quadraticCurveTo(zx + Math.sin(n.cas * 3 + i) * 12, -8, zx + Math.sin(n.cas * 2 + i) * 8, 0);
+        ctx.stroke();
+      }
+      // telo
+      ctx.fillStyle = biely ? '#fff' : '#4a1a2a';
+      ctx.beginPath(); ctx.ellipse(0, -44 - dych / 2, 48, 40 + dych, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = biely ? '#fff' : '#5e2236';
+      ctx.beginPath(); ctx.ellipse(0, -60 - dych, 32, 22, 0, 0, Math.PI * 2); ctx.fill();
+      // veľa očí
+      const oci = [[-18, -58], [0, -66], [18, -58], [-10, -44], [10, -44]];
+      for (const [ox, oy] of oci) {
+        ctx.fillStyle = '#ffe0e6';
+        ctx.beginPath(); ctx.arc(ox, oy - dych, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = n.faza === 'spi' ? '#5e2236' : '#ff3b5c';
+        ctx.beginPath(); ctx.arc(ox + Math.sign(hrac.x - n.x) * 1.5, oy - dych, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // malý ukazovateľ životov nad zraneným nepriateľom
+    if (n.typ !== 'boss' && n.hp < n.maxHp) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(n.x - 2, n.y - 12, n.w + 4, 5);
+      ctx.fillStyle = '#ff6b7f';
+      ctx.fillRect(n.x - 1, n.y - 11, (n.w + 2) * n.hp / n.maxHp, 3);
+    }
+  }
+}
+
+
+// =====================================================================
+// 21. KRESLENIE – HUD (srdiečka, skóre, mince, čas)
+// =====================================================================
+function kresliSrdce(x, y, s, plnost) {
+  ctx.save();
+  ctx.translate(x, y);
+  const cesta = new Path2D();
+  cesta.moveTo(0, s * 0.3);
+  cesta.bezierCurveTo(0, 0, -s * 0.5, 0, -s * 0.5, s * 0.3);
+  cesta.bezierCurveTo(-s * 0.5, s * 0.6, 0, s * 0.8, 0, s);
+  cesta.bezierCurveTo(0, s * 0.8, s * 0.5, s * 0.6, s * 0.5, s * 0.3);
+  cesta.bezierCurveTo(s * 0.5, 0, 0, 0, 0, s * 0.3);
+  ctx.fillStyle = 'rgba(15,20,35,0.85)';
+  ctx.fill(cesta);
+  if (plnost > 0) {
+    ctx.save();
+    if (plnost < 1) { ctx.beginPath(); ctx.rect(-s, -2, s, s + 4); ctx.clip(); }  // iba ľavá polovica
+    ctx.fillStyle = '#ff5a7a';
+    ctx.shadowColor = '#ff5a7a'; ctx.shadowBlur = 8;
+    ctx.fill(cesta);
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#c8d0e8'; ctx.lineWidth = 1.5;
+  ctx.stroke(cesta);
+  ctx.restore();
+}
+
+function kresliHUD() {
+  // srdiečka (hp je v polovičkách)
+  const pocetSrdc = maxZivotov() / 2;
+  for (let i = 0; i < pocetSrdc; i++) {
+    const zostatok = Math.max(0, Math.min(2, hrac.hp - i * 2));
+    kresliSrdce(34 + i * 34, 18, 26, zostatok / 2);
+  }
+  ctx.font = '18px Georgia';
+  ctx.textAlign = 'left';
+  // mince
+  ctx.fillStyle = '#e8b33f';
+  ctx.beginPath(); ctx.arc(28, 66, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe9a6';
+  ctx.fillText(stav.mince, 44, 72);
+  // postava a čas
+  ctx.fillStyle = '#9aa7c4';
+  ctx.font = '15px Georgia';
+  ctx.fillText(POSTAVY[stav.postava].meno + ' · ' + stav.meno, 20, 98);
+
+  // skóre a level (vpravo hore)
+  ctx.textAlign = 'right';
+  ctx.font = '26px Georgia';
+  ctx.fillStyle = '#eef3ff';
+  ctx.fillText(String(stav.skore).padStart(6, '0'), SIRKA - 20, 38);
+  ctx.font = '15px Georgia';
+  ctx.fillStyle = '#9aa7c4';
+  ctx.fillText('Level ' + (stav.level + 1) + '/' + LEVELY.length + ' · ' + LEVELY[stav.level].nazov, SIRKA - 20, 62);
+  ctx.fillText('Time ' + formatCasu(stav.casLevelu), SIRKA - 20, 84);
+  // ukazovateľ postupu levelom
+  const postup = Math.min(1, hrac.x / (sirkaMapy - SIRKA / 2));
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(SIRKA - 180, 94, 160, 4);
+  ctx.fillStyle = pozadie.farby.akcent; ctx.fillRect(SIRKA - 180, 94, 160 * postup, 4);
+  ctx.textAlign = 'left';
+
+  // úskok – pripravenosť
+  if (POSTAVY[stav.postava].specialita === 'uskok') {
+    ctx.fillStyle = hrac.uskokCooldown <= 0 && hrac.mozeUskok ? '#7fe8ff' : '#3a4a5c';
+    ctx.fillText('Shift: dash', 20, 120);
+  }
+
+  // ukazovateľ životov bossa
+  if (boss && boss.faza !== 'spi' && !boss.mrtvy) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(SIRKA / 2 - 252, VYSKA - 42, 504, 18);
+    ctx.fillStyle = '#ff5a7a'; ctx.fillRect(SIRKA / 2 - 250, VYSKA - 40, 500 * boss.hp / boss.maxHp, 14);
+    ctx.fillStyle = '#ffe0e6'; ctx.textAlign = 'center'; ctx.font = '16px Georgia';
+    ctx.fillText(boss.meno, SIRKA / 2, VYSKA - 48);
+    ctx.textAlign = 'left';
+  }
+
+  // názov levelu na začiatku
+  if (stav.banner > 0) {
+    ctx.globalAlpha = Math.min(1, stav.banner);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#eef3ff';
+    ctx.shadowColor = pozadie.farby.akcent; ctx.shadowBlur = 20;
+    ctx.font = '44px Georgia';
+    ctx.fillText(LEVELY[stav.level].nazov, SIRKA / 2, VYSKA / 2 - 60);
+    ctx.shadowBlur = 0;
+    ctx.font = '18px Georgia'; ctx.fillStyle = '#aab6d3';
+    ctx.fillText('Level ' + (stav.level + 1), SIRKA / 2, VYSKA / 2 - 28);
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  }
+
+  // krátka hláška
+  if (stav.hlaskaCas > 0) {
+    ctx.globalAlpha = Math.min(1, stav.hlaskaCas);
+    ctx.textAlign = 'center'; ctx.font = '22px Georgia'; ctx.fillStyle = '#ffe9a6';
+    ctx.fillText(stav.hlaska, SIRKA / 2, 130);
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  }
+
+  // na mobile kreslíme krúžky namiesto zameriavača
+  if (dotyk.aktivny) { kresliDotykoveOvladanie(); return; }
+  // zameriavač na mieste myši
+  ctx.strokeStyle = 'rgba(230,240,255,0.8)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(mys.x, mys.y, 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mys.x - 13, mys.y); ctx.lineTo(mys.x - 4, mys.y); ctx.moveTo(mys.x + 4, mys.y); ctx.lineTo(mys.x + 13, mys.y);
+  ctx.moveTo(mys.x, mys.y - 13); ctx.lineTo(mys.x, mys.y - 4); ctx.moveTo(mys.x, mys.y + 4); ctx.lineTo(mys.x, mys.y + 13); ctx.stroke();
+}
+
+
+// =====================================================================
+// 22. HLAVNÁ SLUČKA – beží asi 60-krát za sekundu
+// =====================================================================
+function aktualizuj(dt) {
+  stav.casLevelu += dt;
+  stav.banner -= dt;
+  stav.hlaskaCas -= dt;
+  stav.zasahFlash -= dt;
+
+  if (stav.umiera > 0) {
+    // hráč padol – chvíľu počkáme a potom koniec hry
+    stav.umiera -= dt;
+    aktualizujCastice(dt);
+    if (stav.umiera <= 0) koniecHry(false);
+    return;
+  }
+
+  aktualizujDotyk();
+  aktualizujHraca(dt);
+  aktualizujNepriatelov(dt);
+  aktualizujStrely(dt);
+  aktualizujMince(dt);
+  aktualizujLampy();
+  aktualizujCastice(dt);
+
+  // Kamera plynule sleduje hráča (a trochu sa pozerá dopredu)
+  const cielX = hrac.x + hrac.w / 2 - SIRKA / 2 + hrac.smer * 70;
+  kamera.x += (cielX - kamera.x) * Math.min(1, dt * 5);
+  kamera.x = Math.max(0, Math.min(sirkaMapy - SIRKA, kamera.x));
+  otrasy = Math.max(0, otrasy - dt * 40);
+}
+
+function kresli() {
+  ctx.save();
+  // trasenie obrazovky
+  if (otrasy > 0) ctx.translate(rnd(-otrasy, otrasy) * 0.5, rnd(-otrasy, otrasy) * 0.5);
+  kresliPozadie();
+
+  if (mapa && hrac) {
+    ctx.save();
+    ctx.translate(-Math.round(kamera.x), -Math.round(kamera.y));
+    kresliLampy();
+    kresliBranu();
+    kresliMapu();
+    kresliMince();
+    kresliNepriatelov();
+    kresliHraca();
+    kresliUtok();
+    kresliStrely();
+    kresliCastice();
+    ctx.restore();
+  }
+  kresliHmluAVinetu();
+  ctx.restore();
+
+  if (mapa && hrac) {
+    if (stav.zasahFlash > 0) {
+      ctx.fillStyle = 'rgba(255,40,70,' + (stav.zasahFlash * 0.6) + ')';
+      ctx.fillRect(0, 0, SIRKA, VYSKA);
+    }
+    kresliHUD();
+  }
+}
+
+// Náhľady postáv na kartách (animované)
+function kresliNahlady() {
+  if (stav.obrazovka !== 'vyber') return;
+  for (const n of nahladyPostav) {
+    const c = n.platno.getContext('2d');
+    c.clearRect(0, 0, 140, 120);
+    const g = c.createRadialGradient(70, 70, 5, 70, 70, 70);
+    g.addColorStop(0, 'rgba(111,183,255,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 140, 120);
+    c.save(); c.translate(70, 108); c.scale(1.6, 1.6);
+    kresliPostavu(c, n.typ, 0, 0, 1, celkovyCas, celkovyCas * 0.5);
+    c.restore();
+  }
+}
+
+let poslednyCas = performance.now();
+function slucka(teraz) {
+  let dt = (teraz - poslednyCas) / 1000;
+  poslednyCas = teraz;
+  if (dt > 1 / 30) dt = 1 / 30;   // keď sa hra sekne, nech nič nepreletí cez stenu
+  celkovyCas += dt;
+
+  if (stav.obrazovka === 'hra') aktualizuj(dt);
+  if (!mapa) kamera.x += 25 * dt;   // v menu sa pozadie pomaly posúva
+  kresli();
+  kresliNahlady();
+
+  for (const k in praveStlacene) delete praveStlacene[k];
+  requestAnimationFrame(slucka);
+}
+
+pripravPozadie(0, 20000);
+requestAnimationFrame(slucka);
+</script>
+</body>
+</html>
