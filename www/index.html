@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Misty Depths – platformer</title>
-<meta name="claude:search" content="Dark atmospheric 2D metroidvania-style platformer with three playable characters: Shadow with a scythe, Wizard with a staff, and Knight with a sword. Fight through five cave levels with the mouse, collect coins, buy upgrades in a skill tree and compete on a leaderboard. A boss waits at the end.">
+<meta name="claude:search" content="Dark atmospheric 2D metroidvania-style platformer with three playable characters: Shadow with a curved dagger, Wizard with a fire staff, and Knight with a sword. Fight through ten moonlit forest levels with the mouse, collect coins, buy upgrades in a skill tree and compete on a leaderboard. Every level ends with a boss, and levels 5 and 10 with a very strong one. Your progress is saved.">
 <style>
   /* ===== VZHĽAD STRÁNKY (CSS) ===== */
   html, body { margin: 0; height: 100%; background: #05070d; color: #dfe6f5;
@@ -19,10 +19,11 @@
   @media (orientation: portrait) and (pointer: coarse) { #otoc { display: flex; } }
 
   /* Obrazovky (menu, výber postavy, obchod...) ležia NAD hrou */
-  .obrazovka { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  .obrazovka { position: absolute; inset: 0; display: none;
     background: radial-gradient(ellipse at center, rgba(18,26,46,.88), rgba(3,5,10,.96)); overflow: auto; }
   .obrazovka.aktivna { display: flex; }
-  .panel { max-width: 980px; width: 94%; text-align: center; padding: 20px; }
+  /* margin: auto vycentruje panel, ale keď je vyšší ako obrazovka, dá sa posúvať (nič sa neodreže) */
+  .panel { max-width: 980px; width: 94%; text-align: center; padding: 20px; margin: auto; box-sizing: border-box; }
   h1 { font-size: 56px; letter-spacing: 8px; margin: 0 0 4px; color: #eef3ff;
     text-shadow: 0 0 24px #6fb7ff, 0 0 4px #fff; font-weight: normal; }
   h2 { font-size: 34px; letter-spacing: 3px; margin: 0 0 14px; font-weight: normal; color: #eef3ff;
@@ -71,6 +72,23 @@
   th, td { padding: 6px 14px; border-bottom: 1px solid #22324f; }
   th { color: #9fd6ff; font-weight: normal; letter-spacing: 1px; }
   tr.ty td { color: #ffd56b; background: rgba(255,213,107,.08); }
+
+  /* Nízke obrazovky (telefón na ležato): všetko zmenšíme, aby sa to zmestilo */
+  @media (max-height: 560px) {
+    h1 { font-size: 34px; letter-spacing: 4px; } h2 { font-size: 24px; margin: 0 0 6px; }
+    .panel { padding: 8px; } p { margin: 6px 0; font-size: 14px; }
+    button { padding: 6px 16px; font-size: 15px; margin: 4px; }
+    .karty { flex-wrap: nowrap; gap: 10px; }
+    .karta { width: 200px; padding: 8px; }
+    .karta canvas { width: 82px; height: 70px; }
+    .karta h3 { font-size: 18px; margin: 0; } .karta p { font-size: 11.5px; min-height: 0; margin: 4px 0; }
+    .stat { font-size: 11px; margin: 1px 0; } .stat span { width: 56px; }
+    .ovladanie { font-size: 12px; margin-top: 8px; line-height: 1.4; }
+    .strom { gap: 8px; margin: 8px 0; } .vetva { padding: 6px; }
+    .skill { padding: 5px; font-size: 12px; margin-bottom: 12px; } .skill b { font-size: 13px; } .skill span { font-size: 11px; }
+    .skill:not(:last-child)::after { bottom: -13px; height: 12px; }
+    table { font-size: 13px; } th, td { padding: 3px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -80,14 +98,16 @@
 
   <!-- HLAVNÉ MENU -->
   <div id="menu" class="obrazovka aktivna">
+    <div style="position:absolute;right:14px;bottom:8px;color:#5b6788;font-size:13px">v1.0</div>
     <div class="panel">
       <h1>MISTY DEPTHS</h1>
-      <p>Descend into the dark caves, defeat their creatures and clear the mist.</p>
+      <p>Wander through ten moonlit forests, defeat their guardians and bring back the light.</p>
       <p>Your name:</p>
       <input id="vstupMeno" maxlength="14" placeholder="e.g. Sam" autocomplete="off">
       <div class="chyba" id="chybaMeno"></div>
       <div>
-        <button id="tlacHrat">Play</button>
+        <button id="tlacPokrMenu" style="display:none"></button>
+        <button id="tlacHrat">New game</button>
         <button id="tlacRebricek">Leaderboard</button>
       </div>
       <div class="ovladanie">
@@ -96,7 +116,7 @@
         <b>S</b> / <b>↓</b> drop through a plank<br>
         <b>Left mouse button</b> attack towards the cursor &nbsp;·&nbsp;
         <b>Shift</b> dash (Shadow only) &nbsp;·&nbsp; <b>P</b> / <b>Esc</b> pause<br>
-        Glowing lamps are <b>spawn points</b> – walk through one to refill all your hearts.<br>
+        Glowing lamps are <b>spawn points</b> – walk through one to refill all your moons.<br>
         <b>Phone:</b> left stick moves (push up to jump, down to drop), right stick aims and attacks, the button above it dashes.
       </div>
     </div>
@@ -137,7 +157,8 @@
       <h2 id="koniecNadpis">Game over</h2>
       <p id="koniecInfo"></p>
       <div id="koniecRebricek"></div>
-      <button id="tlacZnova">Play again</button>
+      <button id="tlacPokrKoniec" style="display:none"></button>
+      <button id="tlacZnova">New game</button>
       <button id="tlacMenu">Main menu</button>
     </div>
   </div>
@@ -168,7 +189,7 @@ const ctx = platno.getContext('2d');              // "štetec" na kreslenie
 const SIRKA = 960;          // šírka obrazovky hry v pixeloch
 const VYSKA = 540;          // výška obrazovky hry v pixeloch
 const T = 36;               // veľkosť jednej dlaždice (kocky) v pixeloch
-const RIADKY = 15;          // mapa má 15 riadkov: 15 × 36 = 540 = výška obrazovky
+const RIADKY = 22;          // mapa má 22 riadkov (22 × 36 = 792 px) – je vyššia ako obrazovka, kamera sa hýbe aj hore-dole
 const GRAVITACIA = 1500;    // ako silno ťahá zem všetko nadol
 const MAX_PAD = 900;        // najväčšia rýchlosť padania (aby sme nepreleteli cez zem)
 
@@ -372,7 +393,7 @@ function zvuk(frekvencia, trvanie = 0.08, typ = 'square', hlasitost = 0.04) {
 const POSTAVY = {
   tien: {
     meno: 'Shadow',
-    popis: 'A fast hooded fighter with a crescent scythe. Slashes up close in every direction and bounces off enemies with a downward slash. Shift = quick dash.',
+    popis: 'A fast hooded fighter with a curved dagger. Slashes up close in every direction and bounces off enemies with a downward slash. Shift = quick dash.',
     zbran: 'cepel',        // čepeľ = útok zblízka
     rychlost: 250,         // rýchlosť behu (pixely za sekundu)
     skok: 640,             // sila skoku
@@ -394,7 +415,7 @@ const POSTAVY = {
   },
   kora: {
     meno: 'Knight',
-    popis: 'An armored knight with a huge curved sword. Slow, but hits hard and wide and even cuts enemy shots apart. Hits barely knock him back.',
+    popis: 'A small knight in a big steel helm with a heavy sword. Slow, but his crescent slash hits hard and wide and cuts enemy shots apart. Hits barely knock him back.',
     zbran: 'kladivo',
     rychlost: 195,
     skok: 600,
@@ -420,12 +441,12 @@ const SKILLY = [
   { id: 'obr3', vetva: 'Agility', nazov: 'Spring Jump', popis: '+10% jump height', cena: 50, potrebuje: 'obr2' },
 
   { id: 'zivot1', vetva: 'Life', nazov: 'Tough Skin', popis: 'stay invulnerable longer after a hit', cena: 15, potrebuje: null },
-  { id: 'zivot2', vetva: 'Life', nazov: 'Strong Heart', popis: '+1 extra heart', cena: 40, potrebuje: 'zivot1' },
-  { id: 'zivot3', vetva: 'Life', nazov: 'Mountain Heart', popis: '+1 more heart', cena: 70, potrebuje: 'zivot2' },
+  { id: 'zivot2', vetva: 'Life', nazov: 'Bright Moon', popis: '+1 extra moon', cena: 40, potrebuje: 'zivot1' },
+  { id: 'zivot3', vetva: 'Life', nazov: 'Silver Moon', popis: '+1 more moon', cena: 70, potrebuje: 'zivot2' },
 
   { id: 'stastie1', vetva: 'Luck', nazov: 'Magnet', popis: 'coins fly to you', cena: 20, potrebuje: null },
   { id: 'stastie2', vetva: 'Luck', nazov: 'Rich Loot', popis: 'enemies drop 2× more coins', cena: 40, potrebuje: 'stastie1' },
-  { id: 'stastie3', vetva: 'Luck', nazov: 'Soul Catcher', popis: 'every 8th defeated enemy heals half a heart', cena: 65, potrebuje: 'stastie2' },
+  { id: 'stastie3', vetva: 'Luck', nazov: 'Soul Catcher', popis: 'every 8th defeated enemy heals half a moon', cena: 65, potrebuje: 'stastie2' },
 ];
 // Má hráč kúpenú schopnosť s týmto id?
 function ma(id) { return stav.skilly.includes(id); }
@@ -440,7 +461,10 @@ const NEPRIATELIA = {
   f: { typ: 'musica',   meno: 'Gnat',       w: 26, h: 22, hp: 2,  rychlost: 95, body: 75,   mince: 1 },
   s: { typ: 'pluvac',   meno: 'Spitter',    w: 30, h: 32, hp: 4,  rychlost: 0,  body: 100,  mince: 2 },
   k: { typ: 'straznik', meno: 'Sentinel',   w: 34, h: 46, hp: 10, rychlost: 60, body: 250,  mince: 4 },
-  B: { typ: 'boss',     meno: 'Mist Mother', w: 96, h: 84, hp: 90, rychlost: 0,  body: 3000, mince: 30 },
+  j: { typ: 'skakun',   meno: 'Hopper',     w: 28, h: 24, hp: 4,  rychlost: 0,  body: 120,  mince: 1 },
+  a: { typ: 'lucisnik', meno: 'Archer',     w: 28, h: 40, hp: 5,  rychlost: 0,  body: 150,  mince: 2 },
+  m: { typ: 'spora',    meno: 'Spore Bulb', w: 32, h: 30, hp: 6,  rychlost: 0,  body: 140,  mince: 2 },
+  w: { typ: 'duch',     meno: 'Wraith',     w: 28, h: 34, hp: 4,  rychlost: 70, body: 160,  mince: 2 },
 };
 
 
@@ -610,13 +634,171 @@ const KUSKY = {
     "############################",
     "############################",
   ],
-  boss: [
+  poschodia: [
+    "..............................",
+    "..............................",
+    "......................f.......",
+    "...................o.o.o.o....",
+    "..................==========..",
+    "..............................",
+    "......o.o.s.o.o...............",
+    ".....============.............",
+    "..............................",
+    "...............oCo.oco.o......",
+    "..............============....",
+    "..............................",
+    "....o.o.c.o...................",
+    "...==========.................",
+    "..............................",
+    "......................c.......",
+    "##############################",
+    "##############################",
+  ],
+  komin: [
+    "................",
+    ".........o.C.o..",
+    ".........======.",
+    "................",
+    ".o.oco..........",
+    ".======.........",
+    "................",
+    ".........o.oso..",
+    ".........======.",
+    ".......f........",
+    ".o.oco..........",
+    ".======.........",
+    "................",
+    ".........o.oso..",
+    ".........======.",
+    "................",
+    ".o.oco..........",
+    ".======.........",
+    "................",
+    "................",
+    "################",
+    "################",
+  ],
+  pagorok: [
+    "..............................",
+    "..............................",
+    "..............................",
+    ".........f....................",
+    ".............o.o.o............",
+    "...............c..............",
+    ".............######...........",
+    "..........o..######.o.........",
+    ".........##############.......",
+    "......o..##############.......",
+    ".....######################...",
+    "..c..######################.c.",
+    "##############################",
+    "##############################",
+  ],
+  zaby: [
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    ".....j.........o.o.o....",
+    "...======......======...",
+    ".........o.o............",
+    "......j.....j.....j.....",
+    "########################",
+    "########################",
+  ],
+  lukostrelci: [
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "............o..a.o............",
+    "...........========...........",
+    "..............................",
+    "...o.oa...............o.a.o...",
+    "..=======............=======..",
+    "..............................",
+    "..............c...............",
+    "##############################",
+    "##############################",
+  ],
+  huby: [
+    "..........................",
+    "..........................",
+    "..........................",
+    "..........................",
+    "..........................",
+    "..........o.ojo.o.........",
+    "..........=======.........",
+    "..........................",
+    "..........................",
+    "......m......c.....m......",
+    "##########################",
+    "##########################",
+  ],
+  duchovia: [
+    "............................",
+    "............................",
+    "............................",
+    "..............w.............",
+    "............................",
+    "............................",
+    ".....w......................",
+    ".......................w....",
+    "..........o.o.o.o...........",
+    ".........==========.........",
+    "............................",
+    "....c...............o.o.....",
+    "############################",
+    "############################",
+  ],
+  boss1: [
     "............................................",
     "............................................",
-    "........=====......................=====....",
     "............................................",
     "............................................",
-    ".................................B..........",
+    "............................................",
+    "............................................",
+    ".......o.o.o.........o.o.o..................",
+    "......=======.......=======.................",
+    "............................................",
+    "...C.............................B..........",
+    "############################################",
+    "############################################",
+  ],
+  boss2: [
+    "............................................",
+    "............................................",
+    "............................................",
+    "............................................",
+    "............................................",
+    "...........o.o..............................",
+    "..........======............................",
+    "............................................",
+    "......o.o...................................",
+    ".....======.....======..====................",
+    "............................................",
+    "...C.............................B..........",
+    "############################################",
+    "############################################",
+  ],
+  boss3: [
+    "............................................",
+    "............................................",
+    "............................................",
+    "............................................",
+    "............................................",
+    "............................................",
+    "...............o.o.o........................",
+    "..............=======.......................",
+    "............................................",
+    "...........o.o..............................",
+    "..........======.....=====..................",
+    "............................................",
+    ".....o.o....................................",
+    "....======......======....=====.............",
+    "............................................",
+    "...C.............................B..........",
     "############################################",
     "############################################",
   ],
@@ -639,42 +821,96 @@ const KUSKY = {
 // =====================================================================
 const LEVELY = [
   {
-    nazov: 'Misty Gate', obtiaznost: 1,
-    farby: { obloha: '#14223d', daleko: '#0f1a2e', stredne: '#0b1322', akcent: '#7fc4ff', mach: '#5f93bd' },
-    kusky: ['start', 'rovina', 'mince', 'diery', 'rovina', 'lampa', 'bodce', 'schody', 'diery', 'mince',
-            'rovina', 'lampa', 'stlpy', 'pluvac', 'rovina', 'diery', 'lampa', 'schody', 'mince', 'bodce',
-            'rovina', 'pluvac', 'lampa', 'diery', 'mince', 'schody', 'stlpy', 'lampa', 'rovina', 'bodce', 'koniec'],
+    nazov: 'Silent Pines', obtiaznost: 1,
+    farby: { les: 'smrek', mesiac: 0.08, obloha: '#0f1c3a', horizont: '#1b3558', daleko: '#0c1830', stredne: '#08122a', blizko: '#050b1c', akcent: '#7fc4ff', mach: '#5f93bd' },
+    kusky: ['start', 'rovina', 'mince', 'diery', 'rovina', 'lampa', 'bodce', 'schody', 'poschodia', 'mince',
+            'rovina', 'pagorok', 'lampa', 'stlpy', 'pluvac', 'diery', 'rovina', 'schody', 'lampa', 'bodce',
+            'poschodia', 'mince', 'pagorok', 'diery', 'lampa', 'boss1', 'koniec'],
   },
   {
-    nazov: 'Whispering Caves', obtiaznost: 2,
-    farby: { obloha: '#10262c', daleko: '#0d1e23', stredne: '#09161a', akcent: '#6fffe0', mach: '#4fb5a0' },
-    kusky: ['start', 'rovina', 'diery', 'pluvac', 'mince', 'lampa', 'tunel', 'stlpy', 'schody', 'bodce',
-            'lampa', 'pluvac', 'jaskyna', 'arena', 'diery', 'lampa', 'veza', 'mince', 'tunel', 'stlpy',
-            'lampa', 'pluvac', 'schody', 'jaskyna', 'diery', 'arena', 'lampa', 'veza', 'bodce', 'tunel', 'koniec'],
+    nazov: 'Birch Hollow', obtiaznost: 2,
+    farby: { les: 'briezky', mesiac: 0.16, obloha: '#0e2a33', horizont: '#1d4a52', daleko: '#10303a', stredne: '#0b2229', blizko: '#071820', akcent: '#6fffe0', mach: '#4fb5a0' },
+    kusky: ['start', 'rovina', 'diery', 'pluvac', 'mince', 'lampa', 'tunel', 'stlpy', 'poschodia', 'bodce',
+            'lampa', 'pagorok', 'zaby', 'jaskyna', 'diery', 'lampa', 'komin', 'mince', 'arena', 'lampa',
+            'tunel', 'poschodia', 'zaby', 'stlpy', 'lampa', 'boss1', 'koniec'],
   },
   {
-    nazov: 'Root Forest', obtiaznost: 3,
-    farby: { obloha: '#15261a', daleko: '#101d13', stredne: '#0a140d', akcent: '#b6ff7a', mach: '#7cb85a' },
-    kusky: ['start', 'arena', 'diery', 'veza', 'lampa', 'skoky', 'pluvac', 'tunel', 'stlpy', 'lampa',
-            'straznici', 'mince', 'jaskyna', 'skoky', 'lampa', 'arena', 'veza', 'diery', 'pluvac', 'lampa',
-            'stlpy', 'straznici', 'schody', 'lampa', 'jaskyna', 'skoky', 'arena', 'tunel', 'lampa', 'veza', 'straznici', 'koniec'],
+    nazov: 'Whispering Woods', obtiaznost: 3,
+    farby: { les: 'listnaty', mesiac: 0.25, obloha: '#102a1c', horizont: '#235238', daleko: '#12301f', stredne: '#0b2015', blizko: '#06150d', akcent: '#b6ff7a', mach: '#7cb85a' },
+    kusky: ['start', 'arena', 'diery', 'veza', 'lampa', 'skoky', 'lukostrelci', 'poschodia', 'tunel', 'stlpy',
+            'lampa', 'komin', 'straznici', 'mince', 'zaby', 'jaskyna', 'lampa', 'pagorok', 'skoky', 'lukostrelci',
+            'veza', 'diery', 'lampa', 'straznici', 'poschodia', 'lampa', 'boss2', 'koniec'],
   },
   {
-    nazov: 'Crystal Abyss', obtiaznost: 4,
-    farby: { obloha: '#221636', daleko: '#1a1029', stredne: '#110b1c', akcent: '#d49bff', mach: '#9a6fd0' },
-    kusky: ['start', 'straznici', 'skoky', 'jaskyna', 'lampa', 'veza', 'arena', 'stlpy', 'pluvac', 'lampa',
-            'skoky', 'straznici', 'tunel', 'diery', 'lampa', 'jaskyna', 'veza', 'arena', 'skoky', 'lampa',
-            'straznici', 'stlpy', 'pluvac', 'jaskyna', 'lampa', 'arena', 'skoky', 'veza', 'tunel', 'lampa', 'straznici', 'jaskyna', 'koniec'],
+    nazov: 'Black Bog', obtiaznost: 4,
+    farby: { les: 'mrtvy', mesiac: 0.35, obloha: '#1a2418', horizont: '#3a4a2a', daleko: '#161f14', stredne: '#10170e', blizko: '#0a0f09', akcent: '#d8ff7a', mach: '#8aa04a' },
+    kusky: ['start', 'straznici', 'skoky', 'huby', 'jaskyna', 'lampa', 'komin', 'arena', 'lukostrelci', 'stlpy',
+            'pluvac', 'lampa', 'poschodia', 'zaby', 'tunel', 'skoky', 'lampa', 'pagorok', 'veza', 'huby',
+            'diery', 'lampa', 'komin', 'straznici', 'lukostrelci', 'lampa', 'boss2', 'koniec'],
   },
   {
-    nazov: 'Heart of the Mist', obtiaznost: 5,
-    farby: { obloha: '#2a1018', daleko: '#200b12', stredne: '#15070c', akcent: '#ff7a8f', mach: '#c45a6c' },
-    kusky: ['start', 'arena', 'skoky', 'straznici', 'lampa', 'veza', 'jaskyna', 'stlpy', 'arena', 'lampa',
-            'skoky', 'straznici', 'pluvac', 'veza', 'lampa', 'jaskyna', 'arena', 'skoky', 'straznici', 'lampa',
-            'stlpy', 'veza', 'arena', 'lampa', 'skoky', 'jaskyna', 'straznici', 'veza', 'lampa', 'boss', 'koniec'],
+    nazov: 'Silver Grove', obtiaznost: 5,
+    farby: { les: 'smrek', mesiac: 0.5, obloha: '#1a2548', horizont: '#4a5f95', daleko: '#141c38', stredne: '#0d1330', blizko: '#080b20', akcent: '#e8f0ff', mach: '#aab8e0' },
+    kusky: ['start', 'arena', 'poschodia', 'skoky', 'straznici', 'lampa', 'komin', 'huby', 'zaby', 'lukostrelci',
+            'jaskyna', 'lampa', 'veza', 'pagorok', 'straznici', 'skoky', 'lampa', 'poschodia', 'tunel', 'huby',
+            'lampa', 'komin', 'arena', 'lukostrelci', 'straznici', 'lampa', 'boss3', 'koniec'],
+  },
+  {
+    nazov: 'Amber Forest', obtiaznost: 6,
+    farby: { les: 'listnaty', mesiac: 0.62, obloha: '#2a1a10', horizont: '#6a3a1a', daleko: '#2a160c', stredne: '#1d0f08', blizko: '#120905', akcent: '#ffb347', mach: '#c47a30' },
+    kusky: ['start', 'duchovia', 'poschodia', 'straznici', 'lukostrelci', 'lampa', 'komin', 'huby', 'zaby', 'skoky',
+            'lampa', 'jaskyna', 'duchovia', 'veza', 'pagorok', 'lukostrelci', 'lampa', 'straznici', 'komin', 'arena',
+            'duchovia', 'lampa', 'poschodia', 'huby', 'zaby', 'skoky', 'lampa', 'boss2', 'koniec'],
+  },
+  {
+    nazov: 'Frozen Firs', obtiaznost: 7,
+    farby: { les: 'smrek', mesiac: 0.75, obloha: '#122a3e', horizont: '#3e7090', daleko: '#152f45', stredne: '#0e2233', blizko: '#08151f', akcent: '#d6f2ff', mach: '#9ac8e0' },
+    kusky: ['start', 'skoky', 'duchovia', 'straznici', 'komin', 'lampa', 'lukostrelci', 'huby', 'poschodia', 'duchovia',
+            'lampa', 'jaskyna', 'zaby', 'veza', 'straznici', 'lampa', 'pagorok', 'lukostrelci', 'skoky', 'komin',
+            'duchovia', 'lampa', 'arena', 'huby', 'straznici', 'poschodia', 'lampa', 'boss2', 'koniec'],
+  },
+  {
+    nazov: 'Glowcap Grove', obtiaznost: 8,
+    farby: { les: 'huby', mesiac: 0.84, obloha: '#241240', horizont: '#5a2a7a', daleko: '#1e0f36', stredne: '#150a28', blizko: '#0d061a', akcent: '#ff7aff', mach: '#b05ad0' },
+    kusky: ['start', 'huby', 'duchovia', 'lukostrelci', 'straznici', 'lampa', 'komin', 'zaby', 'poschodia', 'huby',
+            'lampa', 'skoky', 'jaskyna', 'duchovia', 'lukostrelci', 'lampa', 'veza', 'pagorok', 'straznici', 'huby',
+            'komin', 'lampa', 'arena', 'duchovia', 'zaby', 'lukostrelci', 'lampa', 'poschodia', 'straznici', 'lampa',
+            'boss3', 'koniec'],
+  },
+  {
+    nazov: 'Ashen Woods', obtiaznost: 9,
+    farby: { les: 'mrtvy', mesiac: 0.92, obloha: '#2a0f12', horizont: '#6a2020', daleko: '#220b0e', stredne: '#190709', blizko: '#0f0405', akcent: '#ff6a4a', mach: '#b04030' },
+    kusky: ['start', 'straznici', 'duchovia', 'skoky', 'lukostrelci', 'lampa', 'komin', 'huby', 'zaby', 'straznici',
+            'lampa', 'poschodia', 'jaskyna', 'duchovia', 'veza', 'lampa', 'lukostrelci', 'pagorok', 'straznici', 'huby',
+            'komin', 'lampa', 'arena', 'duchovia', 'skoky', 'zaby', 'lampa', 'poschodia', 'straznici', 'lukostrelci',
+            'lampa', 'boss3', 'koniec'],
+  },
+  {
+    nazov: 'Eclipse Wood', obtiaznost: 10,
+    farby: { les: 'smrek', mesiac: 0.0, obloha: '#07060f', horizont: '#1a1030', daleko: '#0b0818', stredne: '#07050f', blizko: '#040309', akcent: '#c9b8ff', mach: '#7a64b0' },
+    kusky: ['start', 'straznici', 'duchovia', 'huby', 'lukostrelci', 'lampa', 'komin', 'zaby', 'straznici', 'skoky',
+            'lampa', 'poschodia', 'duchovia', 'jaskyna', 'huby', 'lampa', 'veza', 'lukostrelci', 'straznici', 'komin',
+            'lampa', 'arena', 'duchovia', 'huby', 'zaby', 'lukostrelci', 'lampa', 'poschodia', 'straznici', 'duchovia',
+            'lampa', 'komin', 'skoky', 'lampa', 'boss3', 'koniec'],
   },
 ];
 
+// =====================================================================
+// 8b. BOSSOVIA – každý level má na konci bossa, levely 5 a 10 majú veľmi silného ("silny")
+//    vzory = čo boss robí a ako často (skok, nabeh, strelba, dazd, privolaj)
+// =====================================================================
+const BOSSOVIA = [
+  { meno: 'Mossback',      w: 96,  hp: 30,  body: 600,   mince: 10, forma: 'golem',  farba: '#4f6b4a', farba2: '#9be07a', oci: '#ffe06b', vzory: [['skok', 2], ['nabeh', 2]], nabeh: 330 },
+  { meno: 'Hollow Stag',   w: 104, hp: 42,  body: 900,   mince: 12, forma: 'paroh',  farba: '#5b4636', farba2: '#c9b48a', oci: '#9fe8ff', vzory: [['nabeh', 3], ['strelba', 1]], nabeh: 400, vejar: 3, parohy: true },
+  { meno: 'Webweaver',     w: 100, hp: 55,  body: 1200,  mince: 14, forma: 'pavuk',  farba: '#2b2438', farba2: '#c06bff', oci: '#ff4a6b', vzory: [['skok', 2], ['strelba', 2], ['privolaj', 1]], vejar: 5 },
+  { meno: 'Bog Hag',       w: 100, hp: 70,  body: 1500,  mince: 16, forma: 'obluk',  farba: '#2f4a3a', farba2: '#8dffb0', oci: '#fff08a', vzory: [['strelba', 2], ['dazd', 2], ['skok', 1]], vejar: 5, dazdPocet: 6 },
+  { meno: 'THE ELDER',     w: 150, hp: 220, body: 6000,  mince: 50, forma: 'strom',  farba: '#3d2c20', farba2: '#9bff9b', oci: '#ffcf5a', vzory: [['skok', 2], ['strelba', 2], ['dazd', 2], ['privolaj', 1], ['nabeh', 1]], nabeh: 380, vejar: 7, dazdPocet: 8, silny: true },
+  { meno: 'Ember Owl',     w: 100, hp: 85,  body: 2000,  mince: 18, forma: 'sova',   farba: '#6b3a22', farba2: '#ffb03a', oci: '#ffe36b', vzory: [['skok', 2], ['strelba', 3], ['dazd', 1]], vejar: 7, dazdPocet: 6 },
+  { meno: 'Rootgolem',     w: 110, hp: 100, body: 2400,  mince: 20, forma: 'golem',  farba: '#5a4630', farba2: '#7be07a', oci: '#ff9a3a', vzory: [['skok', 2], ['nabeh', 3], ['dazd', 2]], nabeh: 420, dazdPocet: 7 },
+  { meno: 'Night Howler',  w: 100, hp: 115, body: 2800,  mince: 22, forma: 'paroh',  farba: '#1c1f2e', farba2: '#8aa0ff', oci: '#ff4040', vzory: [['nabeh', 4], ['skok', 2], ['privolaj', 1]], nabeh: 520, parohy: false },
+  { meno: 'Antler King',   w: 120, hp: 135, body: 3300,  mince: 24, forma: 'paroh',  farba: '#3a2a4a', farba2: '#ffd66b', oci: '#ffffff', vzory: [['nabeh', 2], ['strelba', 2], ['dazd', 2], ['skok', 1]], nabeh: 440, vejar: 7, dazdPocet: 7, parohy: true, koruna: true },
+  { meno: 'Moon Devourer', w: 170, hp: 400, body: 12000, mince: 80, forma: 'obluk',  farba: '#07060d', farba2: '#b8c4ff', oci: '#ffffff', vzory: [['skok', 2], ['strelba', 3], ['dazd', 3], ['privolaj', 1], ['nabeh', 1]], nabeh: 420, vejar: 9, dazdPocet: 10, silny: true },
+];
 
 // =====================================================================
 // 9. STAV HRY – všetko, čo si hra pamätá
@@ -735,8 +971,8 @@ function postavLevel(index) {
   // Vyčistíme zoznamy
   nepriatelia = []; strely = []; castice = []; mincePole = []; lampy = []; brana = null; boss = null;
   let start = { x: 2 * T, y: 10 * T };
-  const nasobokHp = 1 + 0.3 * (level.obtiaznost - 1);       // viac životov
-  const nasobokRychlosti = 1 + 0.12 * (level.obtiaznost - 1); // rýchlejší nepriatelia
+  const nasobokHp = 1 + 0.25 * (level.obtiaznost - 1);      // viac životov
+  const nasobokRychlosti = 1 + 0.06 * (level.obtiaznost - 1); // rýchlejší nepriatelia
 
   // Prejdeme každú dlaždicu a nájdeme v nej postavičky a predmety
   for (let r = 0; r < RIADKY; r++) {
@@ -748,10 +984,9 @@ function postavLevel(index) {
       else if (znak === 'o') mincePole.push({ x: stredX - 7, y: r * T + T / 2 - 7, w: 14, h: 14, vx: 0, vy: 0, pada: false });
       else if (znak === 'C') lampy.push({ x: stredX, y: spodokY, aktivna: false });
       else if (znak === 'E') brana = { x: stredX - 30, y: spodokY - 96, w: 60, h: 96, otvorena: true };
+      else if (znak === 'B') { boss = vytvorBossa(index, stredX, spodokY); nepriatelia.push(boss); }
       else if (NEPRIATELIA[znak]) {
-        const n = vytvorNepriatela(znak, stredX, spodokY, nasobokHp, nasobokRychlosti);
-        nepriatelia.push(n);
-        if (n.typ === 'boss') boss = n;
+        nepriatelia.push(vytvorNepriatela(znak, stredX, spodokY, nasobokHp, nasobokRychlosti));
       } else continue;
       mapa[r][c] = '.';   // znak predmetu nahradíme prázdnom
     }
@@ -980,7 +1215,7 @@ function utok() {
   // --- Iskra: strieľa magickú guľu presne k myši ---
   if (p.zbran === 'magia') {
     strely.push({ x: stredX + cos * 14, y: stredY - 6 + sin * 14, vx: cos * 580, vy: sin * 580, r: 7,
-                  hracova: true, poskodenie: poskodenieHraca(), zivot: 1.0, farba: '#ffa030' });
+                  hracova: true, poskodenie: poskodenieHraca(), zivot: 1.0, farba: '#ffa030', ogen: true });
     zvuk(660, 0.06, 'sine', 0.05);
     return;
   }
@@ -1061,7 +1296,7 @@ function vytvorNepriatela(znak, stredX, spodokY, nasobokHp, nasobokRychlosti) {
   const hp = jeBoss ? d.hp : Math.ceil(d.hp * nasobokHp);
   return {
     ...d,                       // skopíruje všetky vlastnosti z tabuľky NEPRIATELIA
-    x: stredX - d.w / 2, y: spodokY - d.h - (d.typ === 'musica' ? 20 : 0),
+    x: stredX - d.w / 2, y: spodokY - d.h - (d.typ === 'musica' || d.typ === 'duch' ? 20 : 0),
     vx: 0, vy: 0, hp: hp, maxHp: hp,
     rychlost: d.rychlost * nasobokRychlosti,
     nasobok: nasobokRychlosti,
@@ -1165,6 +1400,60 @@ function aktualizujNepriatelov(dt) {
       }
     }
 
+    else if (n.typ === 'skakun') {
+      // Hopper: čaká a potom skočí smerom k hráčovi
+      if (n.odhod <= 0 && n.naZemi) {
+        n.vx = 0;
+        if (n.casovac <= 0) {
+          if (vzdialenost < 380) { n.smer = dx > 0 ? 1 : -1; n.vy = -560; n.vx = n.smer * 190 * n.nasobok; }
+          n.casovac = 1.1 / n.nasobok;
+        }
+      }
+      n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+      pohybTela(n, dt, false);
+    }
+
+    else if (n.typ === 'lucisnik') {
+      // Archer: stojí, a keď si v jeho výške, vystrelí rýchly šíp rovno na teba
+      n.vx = 0;
+      n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+      pohybTela(n, dt, false);
+      n.smer = dx > 0 ? 1 : -1;
+      if (Math.abs(dy) < 120 && Math.abs(dx) < 520) {
+        n.nabijanie -= dt;
+        if (n.nabijanie <= 0) {
+          n.nabijanie = 2.0 / n.nasobok;
+          strely.push({ x: n.x + n.w / 2 + n.smer * 18, y: n.y + 16, vx: n.smer * 430, vy: 0, r: 5, hracova: false, zivot: 2, farba: '#ffd98a' });
+          zvuk(520, 0.06, 'square', 0.03);
+        }
+      }
+    }
+
+    else if (n.typ === 'spora') {
+      // Spore Bulb: stojí na mieste a občas vystrelí kruh spór na všetky strany
+      n.vx = 0;
+      n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
+      pohybTela(n, dt, false);
+      n.nabijanie -= dt;
+      if (vzdialenost < 420 && n.nabijanie <= 0) {
+        n.nabijanie = 3 / n.nasobok;
+        for (let i = 0; i < 8; i++) {
+          const u = i * Math.PI / 4 + n.cas;
+          strely.push({ x: n.x + n.w / 2, y: n.y + 8, vx: Math.cos(u) * 150, vy: Math.sin(u) * 150, r: 6, hracova: false, zivot: 2.5, farba: '#e9a6ff' });
+        }
+        zvuk(300, 0.12, 'sine', 0.04);
+      }
+    }
+
+    else if (n.typ === 'duch') {
+      // Wraith: pomaly pláva k hráčovi aj cez steny
+      if (n.odhod > 0) { n.x += n.vx * dt; n.y += n.vy * dt; n.vx *= 0.9; n.vy *= 0.9; }
+      else if (vzdialenost < 420) {
+        n.x += dx / vzdialenost * n.rychlost * dt; n.y += dy / vzdialenost * n.rychlost * dt;
+        n.smer = dx > 0 ? 1 : -1;
+      } else n.y = n.domovY + Math.sin(n.cas * 1.5) * 12;
+    }
+
     else if (n.typ === 'boss') {
       aktualizujBossa(n, dt, dx, dy);
     }
@@ -1178,58 +1467,91 @@ function aktualizujNepriatelov(dt) {
   nepriatelia = nepriatelia.filter(n => !n.mrtvy);
 }
 
-// Matka hmly – veľký nepriateľ na konci hry
+// Vytvorí bossa podľa čísla levelu (údaje sú v tabuľke BOSSOVIA)
+function vytvorBossa(index, stredX, spodokY) {
+  const d = BOSSOVIA[index], h = Math.round(d.w * 84 / 96);
+  return { typ: 'boss', meno: d.meno, d: d, w: d.w, h: h, body: d.body, mince: d.mince, hp: d.hp, maxHp: d.hp,
+    rychlost: 0, nasobok: 1, x: stredX - d.w / 2, y: spodokY - h, vx: 0, vy: 0, smer: -1, blik: 0, odhod: 0, cas: 0,
+    nabijanie: 1, faza: 'spi', casovac: 0, salvy: 0, domovX: stredX, domovY: spodokY - h,
+    mrtvy: false, naZemi: false, narazil: false };
+}
+
+// Vyberie náhodný útok podľa "váh" (čím vyššie číslo, tým častejšie)
+function vyberVzor(vzory) {
+  let suma = 0; for (const v of vzory) suma += v[1];
+  let r = Math.random() * suma;
+  for (const v of vzory) { r -= v[1]; if (r <= 0) return v[0]; }
+  return vzory[0][0];
+}
+
+// Boss: spí, potom sa budí a opakuje svoje útoky. Čím má menej životov, tým je rýchlejší.
 function aktualizujBossa(n, dt, dx, dy) {
+  const d = n.d;
+  const z = n.hp < n.maxHp * 0.25 && d.silny ? 0.5 : n.hp < n.maxHp * 0.5 ? 0.7 : 1;
   if (n.faza === 'spi') {
     if (Math.abs(dx) < 480) {
       n.faza = 'cakaj'; n.casovac = 1.2;
-      zobrazHlasku('The Mist Mother awakens!');
+      zobrazHlasku(d.meno + ' awakens!');
       otrasy = 14; zvuk(60, 1.0, 'sawtooth', 0.08);
     }
   } else {
-    const zurivost = n.hp < n.maxHp / 2 ? 0.65 : 1;  // keď má málo životov, je rýchlejšia
+    if (n.faza === 'cakaj') n.smer = dx > 0 ? 1 : -1;
+    // dopad po skoku
     if (n.faza === 'skok' && n.naZemi && n.vy === 0) {
-      n.faza = 'cakaj'; n.casovac = 0.8 * zurivost; otrasy = 12;
-      for (let i = 0; i < 20; i++) pridajCasticu(n.x + rnd(0, n.w), n.y + n.h, rnd(-200, 200), rnd(-200, -40), '#ff9aa8', 0.6, 4);
+      n.faza = 'cakaj'; n.casovac = 0.8 * z; otrasy = 12;
+      for (let i = 0; i < 20; i++) pridajCasticu(n.x + rnd(0, n.w), n.y + n.h, rnd(-200, 200), rnd(-200, -40), d.farba2, 0.6, 4);
       zvuk(80, 0.3, 'sawtooth', 0.07);
     }
+    // výber nového útoku
     if (n.faza === 'cakaj' && n.casovac <= 0) {
-      const nahoda = Math.random();
-      if (nahoda < 0.45) {
-        n.faza = 'skok'; n.vy = -720;
-        n.vx = Math.max(-340, Math.min(340, dx * 1.3));
-      } else if (nahoda < 0.85) {
-        n.faza = 'strelba'; n.casovac = 0.5; n.salvy = 3;
-      } else {
-        // privolá dve mušice
-        for (let i = 0; i < 2; i++) {
-          const m = vytvorNepriatela('f', n.x + n.w / 2 + (i ? 60 : -60), n.y, 1.5, 1.3);
-          nepriatelia.push(m);
-        }
-        zobrazHlasku('The Mist Mother calls for help!');
-        n.faza = 'cakaj'; n.casovac = 1.4 * zurivost;
+      const vzor = vyberVzor(d.vzory);
+      if (vzor === 'skok') { n.faza = 'skok'; n.vy = -720; n.vx = Math.max(-340, Math.min(340, dx * 1.3)); }
+      else if (vzor === 'nabeh') { n.faza = 'nabeh'; n.smer = dx > 0 ? 1 : -1; n.casovac = 1.0; }
+      else if (vzor === 'strelba') { n.faza = 'strelba'; n.casovac = 0.5; n.salvy = 3; }
+      else if (vzor === 'dazd') { n.faza = 'dazd'; n.casovac = 0.4; n.salvy = d.dazdPocet || 6; }
+      else {   // privolá pomocníkov
+        for (let i = 0; i < 2; i++) nepriatelia.push(vytvorNepriatela('f', n.x + n.w / 2 + (i ? 70 : -70), n.y, 1.5, 1.3));
+        zobrazHlasku(d.meno + ' calls for help!');
+        n.casovac = 1.4 * z;
       }
     }
+    // nábeh: letí rovno na hráča, kým nenarazí do steny
+    if (n.faza === 'nabeh') {
+      n.vx = n.smer * d.nabeh;
+      if (n.casovac <= 0 || n.narazil) { n.faza = 'cakaj'; n.casovac = 0.8 * z; n.vx = 0; otrasy = 8; }
+    }
+    // strelba: vejár striel smerom k hráčovi
     if (n.faza === 'strelba') {
       n.vx = 0;
       if (n.casovac <= 0) {
-        const sx = n.x + n.w / 2, sy = n.y + 24;
-        const uhol = Math.atan2(dy, dx);
-        for (let i = -2; i <= 2; i++) {
-          const u = uhol + i * 0.22;
-          strely.push({ x: sx, y: sy, vx: Math.cos(u) * 250, vy: Math.sin(u) * 250, r: 8, hracova: false, zivot: 4, farba: '#ff6b8a' });
+        const sx = n.x + n.w / 2, sy = n.y + n.h * 0.3, uhol = Math.atan2(dy, dx), pocet = d.vejar || 5;
+        for (let i = 0; i < pocet; i++) {
+          const u = uhol + (i - (pocet - 1) / 2) * 0.22;
+          strely.push({ x: sx, y: sy, vx: Math.cos(u) * 250, vy: Math.sin(u) * 250, r: 8, hracova: false, zivot: 4, farba: d.farba2 });
         }
         zvuk(240, 0.15, 'sine', 0.05);
-        n.salvy--;
-        n.casovac = 0.45 * zurivost;
-        if (n.salvy <= 0) { n.faza = 'cakaj'; n.casovac = 1.0 * zurivost; }
+        n.salvy--; n.casovac = 0.45 * z;
+        if (n.salvy <= 0) { n.faza = 'cakaj'; n.casovac = 1.0 * z; }
+      }
+    }
+    // dážď: zhora padajú gule (silný boss ich pustí naraz viac)
+    if (n.faza === 'dazd') {
+      n.vx = 0;
+      if (n.casovac <= 0) {
+        const ax = Math.max(n.domovX - 16 * T, Math.min(n.domovX + 6 * T, hrac.x + rnd(-260, 260)));
+        for (let i = 0; i < (d.silny ? 2 : 1); i++) {
+          strely.push({ x: ax + i * 90 - 45, y: kamera.y - 20, vx: 0, vy: 280, r: 9, hracova: false, zivot: 5, farba: d.farba2 });
+        }
+        zvuk(160, 0.08, 'sine', 0.04);
+        n.salvy--; n.casovac = 0.32 * z;
+        if (n.salvy <= 0) { n.faza = 'cakaj'; n.casovac = 1.1 * z; }
       }
     }
   }
   n.vy = Math.min(n.vy + GRAVITACIA * dt, MAX_PAD);
-  if (n.naZemi && n.faza !== 'skok') n.vx *= 0.8;
+  if (n.naZemi && n.faza !== 'skok' && n.faza !== 'nabeh') n.vx *= 0.8;
   pohybTela(n, dt, true);
-  // Boss neopustí svoju arénu
+  // boss neopustí svoju arénu
   n.x = Math.max(n.domovX - 16 * T, Math.min(n.domovX + 6 * T, n.x));
 }
 
@@ -1261,7 +1583,7 @@ function zabiNepriatela(n) {
   // Zberač duší
   if (ma('stastie3') && stav.zabitia % 8 === 0 && hrac.hp < maxZivotov()) {
     hrac.hp += 1;
-    zobrazHlasku('Soul Catcher: +½ heart');
+    zobrazHlasku('Soul Catcher: +½ moon');
   }
   zvuk(180, 0.15, 'square', 0.04);
   if (n.typ === 'boss') {
@@ -1327,7 +1649,7 @@ function aktualizujLampy() {
       // Spawn point doplní všetky srdiečka
       if (hrac.hp < maxZivotov()) {
         hrac.hp = maxZivotov();
-        zobrazHlasku('Hearts refilled!');
+        zobrazHlasku('Moons refilled!');
         zvuk(880, 0.3, 'sine', 0.05);
         for (let i = 0; i < 24; i++) pridajCasticu(hrac.x + hrac.w / 2, hrac.y + hrac.h / 2, rnd(-150, 150), rnd(-250, 0), '#ffd98a', 0.8, 3);
       }
@@ -1381,6 +1703,7 @@ function spustiLevel(index) {
   stav.banner = 3;
   stav.umiera = 0;
   kamera.x = Math.max(0, hrac.x - SIRKA / 2);
+  kamera.y = Math.max(0, Math.min(RIADKY * T - VYSKA, hrac.y - VYSKA * 0.55));
   stav.obrazovka = 'hra';
   ukazObrazovku(null);
 }
@@ -1394,11 +1717,16 @@ function levelDokonceny() {
 
   if (stav.level >= LEVELY.length - 1) { koniecHry(true); return; }
 
+  ulozProgres();
+  otvorObchod('Time: ' + formatCasu(stav.casLevelu) + ' · Level bonus: ' + bonusLevel + ' · Speed bonus: ' + bonusCas +
+    '<br>Total score: <b>' + stav.skore + '</b> · Spend your coins on new skills:');
+}
+
+// Obchod (strom schopností) medzi levelmi
+function otvorObchod(info) {
   stav.obrazovka = 'obchod';
   document.getElementById('obchodNadpis').textContent = 'Level ' + (stav.level + 1) + ' complete!';
-  document.getElementById('obchodInfo').innerHTML =
-    'Time: ' + formatCasu(stav.casLevelu) + ' · Level bonus: ' + bonusLevel + ' · Speed bonus: ' + bonusCas +
-    '<br>Total score: <b>' + stav.skore + '</b> · Spend your coins on new skills:';
+  document.getElementById('obchodInfo').innerHTML = info;
   document.getElementById('tlacDalsiLevel').textContent = 'Continue to level ' + (stav.level + 2) + ': ' + LEVELY[stav.level + 1].nazov;
   vykresliStrom();
   ukazObrazovku('obchod');
@@ -1406,6 +1734,7 @@ function levelDokonceny() {
 
 function koniecHry(vyhra) {
   stav.obrazovka = 'koniec';
+  if (vyhra) zmazProgres();   // hra je prejdená, uloženie už netreba
   const zaznam = {
     id: Date.now(),
     meno: stav.meno,
@@ -1472,10 +1801,51 @@ function tabulkaRebricka(zoznam, zvyraznitId) {
 
 
 // =====================================================================
+// 15b. ULOŽENÝ PROGRES – po každom dokončenom leveli (aj po nákupe v obchode)
+// =====================================================================
+const KLUC_ULOZENIA = 'mistyDepths_save_v1';
+
+function ulozProgres() {
+  // stav.level je index práve dokončeného levelu, ukladáme počet dokončených levelov
+  const data = { meno: stav.meno, postava: stav.postava, level: stav.level + 1, skore: stav.skore,
+                 mince: stav.mince, skilly: stav.skilly, zabitia: stav.zabitia };
+  try { localStorage.setItem(KLUC_ULOZENIA, JSON.stringify(data)); } catch (e) { }
+}
+function nacitajProgres() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KLUC_ULOZENIA));
+    if (d && POSTAVY[d.postava] && d.level >= 1 && d.level < LEVELY.length) return d;
+  } catch (e) { }
+  return null;
+}
+function zmazProgres() { try { localStorage.removeItem(KLUC_ULOZENIA); } catch (e) { } }
+
+// Tlačidlá "Continue" sa ukážu iba keď existuje uloženie
+function obnovTlacidlaUlozenia() {
+  const d = nacitajProgres();
+  for (const id of ['tlacPokrMenu', 'tlacPokrKoniec']) {
+    const b = document.getElementById(id);
+    if (d) { b.style.display = ''; b.textContent = 'Continue – next: level ' + (d.level + 1) + ' (' + POSTAVY[d.postava].meno + ')'; }
+    else b.style.display = 'none';
+  }
+}
+function pokracujZUlozenia() {
+  const d = nacitajProgres();
+  if (!d) return;
+  stav.meno = d.meno; stav.postava = d.postava; stav.skore = d.skore; stav.mince = d.mince;
+  stav.skilly = d.skilly || []; stav.zabitia = d.zabitia || 0;
+  stav.level = d.level - 1;       // posledný dokončený level
+  stav.casLevelu = 0;
+  otvorObchod('Welcome back, ' + bezpecnyText(d.meno) + '! Score: <b>' + stav.skore + '</b> · Spend your coins, then continue:');
+}
+
+
+// =====================================================================
 // 16. OBRAZOVKY A TLAČIDLÁ (HTML okolo hry)
 // =====================================================================
 function ukazObrazovku(id) {
   document.querySelectorAll('.obrazovka').forEach(o => o.classList.remove('aktivna'));
+  if (id === 'menu' || id === 'koniec') obnovTlacidlaUlozenia();
   if (id) document.getElementById(id).classList.add('aktivna');
   // keď sa vraciame do hry, zrušíme "zameranie" tlačidla, aby ho medzerník znova nestlačil
   else if (document.activeElement) document.activeElement.blur();
@@ -1499,10 +1869,12 @@ document.getElementById('tlacRebricek').onclick = () => {
 document.getElementById('spatZRebricka').onclick = () => { stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
 document.getElementById('spatZVyberu').onclick = () => { stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
 document.getElementById('tlacPokracovat').onclick = vypniPauzu;
+document.getElementById('tlacPokrMenu').onclick = pokracujZUlozenia;
+document.getElementById('tlacPokrKoniec').onclick = pokracujZUlozenia;
 document.getElementById('tlacVzdat').onclick = () => koniecHry(false);
 document.getElementById('tlacDalsiLevel').onclick = () => spustiLevel(stav.level + 1);
 document.getElementById('tlacZnova').onclick = () => { stav.obrazovka = 'vyber'; ukazObrazovku('vyber'); };
-document.getElementById('tlacMenu').onclick = () => { mapa = null; pripravPozadie(0, 20000); stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
+document.getElementById('tlacMenu').onclick = () => { mapa = null; kamera.y = RIADKY * T - VYSKA; pripravPozadie(0, 20000); stav.obrazovka = 'menu'; ukazObrazovku('menu'); };
 
 // Zapamätané meno z minula
 try { document.getElementById('vstupMeno').value = localStorage.getItem('hmlisteHlbiny_meno') || ''; } catch (e) { }
@@ -1546,6 +1918,7 @@ function vykresliStrom() {
         if (!kupeny && dostupny && stav.mince >= s.cena) {
           stav.mince -= s.cena;
           stav.skilly.push(s.id);
+          ulozProgres();
           zvuk(700, 0.15, 'triangle', 0.05);
           vykresliStrom();
         }
@@ -1568,45 +1941,95 @@ function generator(semienko) {
 
 function pripravPozadie(indexLevelu, sirka) {
   const nahoda = generator(1234 + indexLevelu * 77);
-  pozadie = { daleko: [], stredne: [], farby: LEVELY[indexLevelu].farby, svetielka: [] };
-  for (let x = -200; x < sirka * 0.25 + SIRKA + 200; x += 40 + nahoda() * 80) {
-    pozadie.daleko.push({ x, w: 40 + nahoda() * 90, h: 60 + nahoda() * 200, hore: nahoda() < 0.5 });
+  const f = LEVELY[indexLevelu].farby;
+  pozadie = { farby: f, vrstvy: [], hviezdy: [], svetielka: [] };
+  // tri vrstvy stromov: ďaleko (hýbu sa pomaly), stredne a blízko (rýchlejšie)
+  const nastavenie = [
+    { faktor: 0.12, farba: f.daleko, vyska: [120, 220], rozostup: [50, 90], ofsetY: 70 },
+    { faktor: 0.30, farba: f.stredne, vyska: [170, 300], rozostup: [70, 130], ofsetY: 30 },
+    { faktor: 0.55, farba: f.blizko, vyska: [230, 400], rozostup: [140, 260], ofsetY: 0 },
+  ];
+  for (const n of nastavenie) {
+    const stromy = [];
+    for (let x = -100; x < sirka * n.faktor + SIRKA + 200; x += n.rozostup[0] + nahoda() * (n.rozostup[1] - n.rozostup[0])) {
+      stromy.push({ x, v: n.vyska[0] + nahoda() * (n.vyska[1] - n.vyska[0]), n: nahoda() });
+    }
+    pozadie.vrstvy.push({ ...n, stromy });
   }
-  for (let x = -200; x < sirka * 0.5 + SIRKA + 200; x += 120 + nahoda() * 220) {
-    pozadie.stredne.push({ x, w: 30 + nahoda() * 50, h: 200 + nahoda() * 340, hore: nahoda() < 0.5 });
-  }
+  for (let i = 0; i < 70; i++) pozadie.hviezdy.push({ x: nahoda() * SIRKA, y: nahoda() * VYSKA * 0.6, r: 0.5 + nahoda() * 1.2, f: nahoda() * 6 });
   for (let i = 0; i < 50; i++) pozadie.svetielka.push({ x: nahoda() * SIRKA, y: nahoda() * VYSKA, r: 1 + nahoda() * 2, rychlost: 6 + nahoda() * 18, faza: nahoda() * 10 });
+}
+
+// Nakreslí jeden strom podľa typu lesa (smrek, listnatý, brezy, mŕtvy, huby)
+function kresliStrom(c, typ, x, y, h, r, farba, akcent) {
+  c.fillStyle = farba; c.strokeStyle = farba; c.lineCap = 'round';
+  if (typ === 'smrek') {
+    c.fillRect(x - 3, y - h * 0.12, 6, h * 0.12);
+    for (let i = 0; i < 5; i++) {
+      const sirka = (1 - i * 0.17) * h * 0.34, yy = y - h * 0.1 - i * h * 0.19;
+      c.beginPath(); c.moveTo(x - sirka, yy); c.lineTo(x + sirka, yy); c.lineTo(x, yy - h * 0.3); c.fill();
+    }
+  } else if (typ === 'listnaty') {
+    c.fillRect(x - 5, y - h * 0.5, 10, h * 0.5);
+    for (const [dx, dy, rr] of [[0, -0.62, 0.28], [-0.2, -0.5, 0.22], [0.2, -0.5, 0.22], [0.05, -0.8, 0.2]]) {
+      c.beginPath(); c.arc(x + dx * h, y + dy * h, rr * h, 0, 6.3); c.fill();
+    }
+  } else if (typ === 'briezky') {
+    c.fillRect(x - 3, y - h, 6, h);
+    c.fillStyle = akcent; c.globalAlpha = 0.18;
+    for (let i = 0; i < 5; i++) c.fillRect(x - 3, y - h * 0.2 - i * h * 0.17, 6, 3);
+    c.globalAlpha = 1; c.fillStyle = farba;
+    c.beginPath(); c.ellipse(x, y - h, 22, h * 0.12, 0, 0, 6.3); c.fill();
+  } else if (typ === 'mrtvy') {
+    c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r - 0.5) * 10, y - h); c.stroke();
+    c.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      const t = 0.35 + i * 0.16, d = (i % 2 ? 1 : -1) * (30 + r * 20);
+      c.beginPath(); c.moveTo(x + (r - 0.5) * 10 * t, y - h * t); c.lineTo(x + d, y - h * t - 30 - r * 20); c.stroke();
+    }
+  } else if (typ === 'huby') {
+    c.fillRect(x - 6, y - h * 0.5, 12, h * 0.5);
+    c.beginPath(); c.ellipse(x, y - h * 0.5, h * 0.3, h * 0.2, 0, Math.PI, 0); c.fill();
+    c.fillStyle = akcent; c.globalAlpha = 0.35;
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(x - h * 0.2 + i * h * 0.13, y - h * 0.58 - (i % 2) * 8, 3, 0, 6.3); c.fill(); }
+    c.globalAlpha = 1;
+  }
 }
 
 function kresliPozadie() {
   const f = pozadie.farby;
   const g = ctx.createLinearGradient(0, 0, 0, VYSKA);
   g.addColorStop(0, f.obloha);
-  g.addColorStop(1, '#020308');
+  g.addColorStop(1, f.horizont);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, SIRKA, VYSKA);
-
-  // Vzdialené kvaple (pohybujú sa pomaly = vyzerajú ďaleko)
-  ctx.fillStyle = f.daleko;
-  for (const s of pozadie.daleko) {
-    const x = s.x - kamera.x * 0.25;
-    if (x + s.w < 0 || x > SIRKA) continue;
-    ctx.beginPath();
-    if (s.hore) { ctx.moveTo(x, 0); ctx.lineTo(x + s.w, 0); ctx.lineTo(x + s.w / 2, s.h); }
-    else { ctx.moveTo(x, VYSKA); ctx.lineTo(x + s.w, VYSKA); ctx.lineTo(x + s.w / 2, VYSKA - s.h); }
-    ctx.fill();
+  // hviezdy
+  ctx.fillStyle = '#fff';
+  for (const h of pozadie.hviezdy) {
+    ctx.globalAlpha = 0.35 + 0.35 * Math.sin(celkovyCas * 1.5 + h.f);
+    ctx.fillRect(h.x, h.y, h.r * 1.6, h.r * 1.6);
   }
-  // Bližšie stĺpy
-  ctx.fillStyle = f.stredne;
-  for (const s of pozadie.stredne) {
-    const x = s.x - kamera.x * 0.5;
-    if (x + s.w < 0 || x > SIRKA) continue;
-    ctx.beginPath();
-    if (s.hore) { ctx.moveTo(x - 10, 0); ctx.lineTo(x + s.w + 10, 0); ctx.lineTo(x + s.w * 0.7, s.h); ctx.lineTo(x + s.w * 0.3, s.h); }
-    else { ctx.moveTo(x - 10, VYSKA); ctx.lineTo(x + s.w + 10, VYSKA); ctx.lineTo(x + s.w * 0.7, VYSKA - s.h); ctx.lineTo(x + s.w * 0.3, VYSKA - s.h); }
-    ctx.fill();
+  ctx.globalAlpha = 1;
+  // mesiac – každý level má inú fázu
+  const mx = SIRKA * 0.78 - kamera.x * 0.01, my = 100 - kamera.y * 0.04;
+  const zar = ctx.createRadialGradient(mx, my, 10, mx, my, 170);
+  zar.addColorStop(0, 'rgba(255,250,220,0.22)'); zar.addColorStop(1, 'rgba(255,250,220,0)');
+  ctx.fillStyle = zar; ctx.fillRect(mx - 180, my - 180, 360, 360);
+  kresliMesiac(ctx, mx, my, 46, f.mesiac, true);
+  // stromy v troch vrstvách
+  const maxY = RIADKY * T - VYSKA;
+  for (const v of pozadie.vrstvy) {
+    const zakladna = VYSKA - 30 + v.ofsetY + (maxY - kamera.y) * v.faktor * 0.9;
+    for (const s of v.stromy) {
+      const x = s.x - kamera.x * v.faktor;
+      if (x < -120 || x > SIRKA + 120) continue;
+      kresliStrom(ctx, f.les, x, zakladna, s.v, s.n, v.farba, f.akcent);
+    }
+    const hm = ctx.createLinearGradient(0, zakladna - 140, 0, zakladna + 20);   // hmla medzi vrstvami
+    hm.addColorStop(0, 'rgba(160,180,220,0)'); hm.addColorStop(1, 'rgba(160,180,220,0.10)');
+    ctx.fillStyle = hm; ctx.fillRect(0, zakladna - 140, SIRKA, 200);
   }
-  // Poletujúce svetielka (spóry)
+  // poletujúce svetielka (spóry, svetlušky)
   for (const s of pozadie.svetielka) {
     let x = (s.x - kamera.x * 0.7) % SIRKA; if (x < 0) x += SIRKA;
     let y = (s.y - celkovyCas * s.rychlost) % VYSKA; if (y < 0) y += VYSKA;
@@ -1777,6 +2200,14 @@ function kresliBranu() {
 
 function kresliStrely() {
   for (const s of strely) {
+    if (s.ogen) {   // Wizardova ohnivá guľa s chvostom
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.shadowColor = '#ff8a20'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#e0412a'; ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(-2, -7); ctx.lineTo(-2, 7); ctx.fill();
+      ctx.fillStyle = '#ffb030'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#fff1a0'; ctx.beginPath(); ctx.arc(2, 0, 3.5, 0, 6.3); ctx.fill();
+      ctx.restore(); continue;
+    }
     ctx.fillStyle = s.farba;
     ctx.shadowColor = s.farba; ctx.shadowBlur = 14;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
@@ -1815,129 +2246,76 @@ function kresliPostavu(c, typ, x, y, smer, cas, krok) {
   const hojdanie = Math.sin(krok * 14) * 2;   // pri chôdzi sa postava mierne hojdá
 
   if (typ === 'tien') {
-    // SHADOW – fialový plášť s kapucňou, čierna tvár, biele oči, kosa v tvare polmesiaca
-    // nohy
-    c.fillStyle = '#0d0a14';
-    c.fillRect(-7, -8 + Math.max(0, hojdanie), 5, 8);
-    c.fillRect(2, -8 + Math.max(0, -hojdanie), 5, 8);
-    // kosa (rúčka + polmesiac) – za chrbtom
-    c.strokeStyle = '#3a2f45'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(-8, -4); c.lineTo(-14, -50); c.stroke();
-    c.fillStyle = '#d9dcef'; c.shadowColor = '#b9a8ff'; c.shadowBlur = 8;
-    c.beginPath(); c.arc(-24, -50, 16, -1.3, 1.0); c.arc(-28, -50, 13, 0.9, -1.2, true); c.closePath(); c.fill();
-    c.shadowBlur = 0;
-    // plášť
-    c.fillStyle = '#3b1f5e';
-    c.beginPath(); c.moveTo(-14, -5); c.lineTo(13, -5); c.lineTo(9, -30); c.lineTo(-10, -30); c.closePath(); c.fill();
-    c.fillStyle = '#4e2a7a';
-    c.beginPath(); c.moveTo(-2, -5); c.lineTo(13, -5); c.lineTo(9, -30); c.lineTo(2, -30); c.closePath(); c.fill();
-    c.strokeStyle = '#a77bff'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(-14, -5); c.lineTo(13, -5); c.stroke();
-    // kapucňa
-    c.fillStyle = '#4e2a7a';
-    c.beginPath(); c.arc(0, -37, 13, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.moveTo(-8, -46); c.quadraticCurveTo(-10, -56, -4, -54); c.lineTo(4, -48); c.closePath(); c.fill();
-    // čierna tvár a biele svietiace oči
-    c.fillStyle = '#05040a';
-    c.beginPath(); c.ellipse(3, -36, 8, 9, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#ffffff'; c.shadowColor = '#d8c8ff'; c.shadowBlur = 8;
-    c.beginPath(); c.ellipse(1, -38, 1.8, 2.6, 0, 0, Math.PI * 2); c.ellipse(7, -38, 1.8, 2.6, 0, 0, Math.PI * 2); c.fill();
-    c.shadowBlur = 0;
+    // SHADOW – fialový plášť s čiernym pruhom, čierna kapucňa s veľkými bielymi očami, zahnutá dýka
+    c.fillStyle = '#120d1c';                                           // nohy
+    c.fillRect(-7, -7 + Math.max(0, hojdanie), 5, 7); c.fillRect(2, -7 + Math.max(0, -hojdanie), 5, 7);
+    c.fillStyle = '#6a2a9e';                                           // plášť
+    c.beginPath(); c.moveTo(-15, -4); c.lineTo(15, -4); c.lineTo(11, -32); c.lineTo(-11, -32); c.closePath(); c.fill();
+    c.fillStyle = '#4a1d73'; c.fillRect(-15, -7, 30, 3);               // lem
+    c.fillStyle = '#0a0710'; c.fillRect(-2, -32, 4, 28);               // čierny pruh uprostred
+    c.fillStyle = '#6a2a9e'; c.beginPath(); c.arc(-1, -39, 14, 0, Math.PI * 2); c.fill();   // kapucňa
+    c.fillStyle = '#050309'; c.beginPath(); c.arc(2, -39, 11.5, 0, Math.PI * 2); c.fill();  // čierna tvár
+    c.fillStyle = '#ffffff';                                           // veľké biele oči
+    c.beginPath(); c.arc(-1, -40, 3.6, 0, 6.3); c.arc(7, -40, 3.6, 0, 6.3); c.fill();
+    c.fillStyle = '#4a1d73'; c.fillRect(8, -21, 6, 6);                 // ruka
+    c.fillStyle = '#7a5a3a'; c.fillRect(11, -18, 3, 6);                // rukoväť dýky
+    c.fillStyle = '#cfd4e2';                                           // zahnutá čepeľ
+    c.beginPath(); c.moveTo(12, -18); c.quadraticCurveTo(27, -25, 22, -39); c.quadraticCurveTo(21, -29, 10, -21); c.closePath(); c.fill();
   }
 
   else if (typ === 'iskra') {
-    // WIZARD – modrá róba, špicatý modrý klobúk, svetlá tvár, palica s ohnivou guľou
-    // róba
-    c.fillStyle = '#1f3f8f';
-    c.beginPath(); c.moveTo(-14, 0); c.lineTo(14, 0); c.lineTo(8, -30); c.lineTo(-8, -30); c.closePath(); c.fill();
-    c.fillStyle = '#2d56b8';
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(14, 0); c.lineTo(8, -30); c.lineTo(2, -30); c.closePath(); c.fill();
-    c.fillStyle = '#f0c04a';
-    c.fillRect(-14, -3, 28, 3);
-    // palica s ohnivou guľou
-    c.strokeStyle = '#7a5230'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(12, 0); c.lineTo(15, -46); c.stroke();
-    c.fillStyle = '#ffb030'; c.shadowColor = '#ff8a20'; c.shadowBlur = 16;
-    c.beginPath(); c.arc(15, -50, 5 + Math.sin(cas * 6) * 1, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff3b0';
-    c.beginPath(); c.arc(15, -50, 2, 0, Math.PI * 2); c.fill();
-    c.shadowBlur = 0;
-    // svetlá tvár
-    c.fillStyle = '#d9dde6';
-    c.beginPath(); c.arc(1, -36, 9, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#1a2240';
-    c.beginPath(); c.arc(1, -36, 1.8, 0, Math.PI * 2); c.arc(6, -36, 1.8, 0, Math.PI * 2); c.fill();
-    // špicatý klobúk so širokou strechou
-    c.fillStyle = '#2d56b8';
-    c.beginPath(); c.ellipse(0, -42, 17, 4, 0, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.moveTo(-10, -43); c.lineTo(10, -43);
-    c.quadraticCurveTo(2, -56, -4, -70); c.quadraticCurveTo(-6, -56, -10, -43); c.fill();
-    c.fillStyle = '#f0c04a';
-    c.fillRect(-9, -46, 18, 3);
+    // WIZARD – modrý ohnutý klobúk, svetlá okrúhla tvár s úsmevom, modrá róba, hnedá palica so žltou guľou
+    c.fillStyle = '#1b3ea6';                                           // róba
+    c.beginPath(); c.moveTo(-12, 0); c.lineTo(12, 0); c.lineTo(8, -30); c.lineTo(-8, -30); c.closePath(); c.fill();
+    c.fillStyle = '#12296f'; c.fillRect(-12, -3, 24, 3);
+    c.strokeStyle = '#7a5230'; c.lineWidth = 3;                        // palica
+    c.beginPath(); c.moveTo(-10, -30); c.lineTo(24, -10); c.stroke();
+    c.fillStyle = '#ffd23a'; c.shadowColor = '#ffb020'; c.shadowBlur = 10;
+    c.beginPath(); c.arc(25, -9, 4.5 + Math.sin(cas * 6) * 0.6, 0, 6.3); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = '#d6d9e0'; c.beginPath(); c.arc(6, -21, 3, 0, 6.3); c.fill();      // ruka
+    c.beginPath(); c.arc(0, -36, 9, 0, 6.3); c.fill();                // tvár
+    c.fillStyle = '#1a2038'; c.beginPath(); c.arc(4, -37, 1.6, 0, 6.3); c.fill();
+    c.strokeStyle = '#1a2038'; c.lineWidth = 1.3; c.beginPath(); c.arc(3, -34, 3.5, 0.2, 1.4); c.stroke();
+    c.fillStyle = '#2350c8';                                           // klobúk
+    c.beginPath(); c.ellipse(0, -43, 17, 4, 0, 0, 6.3); c.fill();
+    c.beginPath(); c.moveTo(-10, -44); c.lineTo(10, -44); c.quadraticCurveTo(7, -58, -3, -62);
+    c.quadraticCurveTo(-10, -66, -17, -57); c.quadraticCurveTo(-8, -57, -10, -44); c.closePath(); c.fill();
   }
 
   else if (typ === 'kora') {
-    // KNIGHT – sivé brnenie, prilba s priezorom, veľký zahnutý meč
-    // nohy
-    c.fillStyle = '#4a4f5a';
-    c.fillRect(-10, -9 + Math.max(0, hojdanie), 7, 9);
-    c.fillRect(3, -9 + Math.max(0, -hojdanie), 7, 9);
-    // meč (zahnutá čepeľ) – za chrbtom
-    c.fillStyle = '#e4e8f0'; c.shadowColor = '#cfe0ff'; c.shadowBlur = 6;
-    c.beginPath(); c.moveTo(-14, -14); c.quadraticCurveTo(-30, -36, -18, -66); c.quadraticCurveTo(-22, -38, -9, -18); c.closePath(); c.fill();
-    c.shadowBlur = 0;
-    c.fillStyle = '#6b5232'; c.fillRect(-17, -16, 10, 4);   // záštita
-    // brnenie
-    c.fillStyle = '#8a909c';
-    c.beginPath(); c.roundRect ? c.roundRect(-14, -36, 28, 29, 5) : c.rect(-14, -36, 28, 29); c.fill();
-    c.fillStyle = '#a7adb8';
-    c.fillRect(-14, -36, 28, 4);
-    c.fillStyle = '#6c717c';
-    c.fillRect(-14, -22, 28, 3);
-    c.fillStyle = '#c23b3b'; c.fillRect(-2, -32, 4, 9);   // znak na hrudi
-    c.fillStyle = '#9aa0ac';
-    c.fillRect(-17, -38, 11, 8); c.fillRect(6, -38, 11, 8);   // ramená
-    // prilba
-    c.fillStyle = '#9aa0ac';
-    c.beginPath(); c.arc(0, -46, 11, Math.PI, 0); c.lineTo(11, -37); c.lineTo(-11, -37); c.fill();
-    c.fillStyle = '#5c616b';
-    c.fillRect(-11, -47, 22, 3);
-    // priezor so svietiacou škárou
-    c.fillStyle = '#20242c';
-    c.fillRect(-4, -45, 14, 6);
-    c.fillStyle = '#9fd6ff'; c.shadowColor = '#9fd6ff'; c.shadowBlur = 8;
-    c.fillRect(0, -43, 9, 2);
-    c.shadowBlur = 0;
-    // chochol
-    c.fillStyle = '#c23b3b';
-    c.beginPath(); c.moveTo(-2, -57); c.quadraticCurveTo(-16, -60, -18, -48); c.quadraticCurveTo(-10, -54, -2, -53); c.fill();
+    // KNIGHT – malé svetlosivé brnenie, veľká oblá oceľovo-modrá prilba s čiernou štrbinou v tvare T, krátky meč
+    c.fillStyle = '#2d313b';                                           // čižmy
+    c.fillRect(-8, -7 + Math.max(0, hojdanie), 6, 7); c.fillRect(2, -7 + Math.max(0, -hojdanie), 6, 7);
+    c.fillStyle = '#c7ccd6'; c.fillRect(-7, -16, 5, 9); c.fillRect(2, -16, 5, 9);   // nohy
+    c.fillRect(-10, -31, 20, 16); c.fillRect(-14, -30, 5, 11);         // telo a zadná ruka
+    c.fillStyle = '#9aa1ae'; c.fillRect(-10, -22, 20, 2); c.fillRect(-1, -31, 2, 16); c.fillRect(-10, -31, 20, 2);
+    c.fillStyle = '#5b7391';                                           // prilba – veľká kupola
+    c.beginPath(); c.arc(0, -41, 13, Math.PI, 0); c.lineTo(13, -34); c.lineTo(-13, -34); c.closePath(); c.fill();
+    c.fillStyle = '#0b0d12'; c.fillRect(3, -48, 3, 14); c.fillRect(-3, -45, 12, 3.5);   // štrbina T
+    c.fillStyle = '#c7ccd6'; c.fillRect(9, -25, 5, 6);                 // ruka
+    c.fillStyle = '#6b4a2a'; c.fillRect(11, -22, 3, 6); c.fillRect(8, -19, 9, 2);       // rukoväť a záštita
+    c.fillStyle = '#3a404d';                                           // tmavý meč
+    c.beginPath(); c.moveTo(12, -17); c.lineTo(15, -17); c.lineTo(28, -6); c.lineTo(25, -3); c.closePath(); c.fill();
   }
   c.restore();
 }
 
-// Efekt útoku (oblúk čepele, úder kladiva)
+// Efekt útoku: Shadow a Knight mávnu polmesiacovým švihom (Wizard strieľa ohnivé gule)
 function kresliUtok() {
   const h = hrac;
   if (h.utokCas <= 0 || stav.postava === 'iskra') return;
   const sila = h.utokCas / 0.18;
   const cx = h.x + h.w / 2, cy = h.y + h.h / 2;
-  const uhly = { vpravo: 0, vlavo: Math.PI, hore: -Math.PI / 2, dole: Math.PI / 2 };
-  const u = uhly[h.smerUtoku];
-  const kladivo = stav.postava === 'kora';
-  const polomer = kladivo ? 62 : 46;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.globalAlpha = sila;
-  ctx.strokeStyle = kladivo ? '#e4ecff' : '#c9a8ff';
-  ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 12;
-  ctx.lineWidth = kladivo ? 12 : 6;
+  const u = { vpravo: 0, vlavo: Math.PI, hore: -Math.PI / 2, dole: Math.PI / 2 }[h.smerUtoku];
+  const knight = stav.postava === 'kora';
+  const R = knight ? 70 : 50, uhol = knight ? 1.1 : 0.95, riadenie = knight ? 0.95 : 1.05;
+  ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = Math.min(1, sila * 1.3);
+  ctx.fillStyle = knight ? '#b4bac6' : '#e6e0ff';
+  ctx.shadowColor = knight ? '#dfe6ff' : '#b98cff'; ctx.shadowBlur = 14;
   ctx.beginPath();
-  ctx.arc(0, 0, polomer, u - 1.0 + (1 - sila) * 0.6, u + 1.0 - (1 - sila) * 0.6);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, polomer - 10, u - 0.8, u + 0.8);
-  ctx.stroke();
+  ctx.arc(0, 0, R, u - uhol, u + uhol);
+  ctx.quadraticCurveTo(Math.cos(u) * R * riadenie, Math.sin(u) * R * riadenie, Math.cos(u - uhol) * R, Math.sin(u - uhol) * R);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1959,6 +2337,94 @@ function kresliHraca() {
 // =====================================================================
 // 20. KRESLENIE – nepriatelia
 // =====================================================================
+// Telo bossa podľa "formy" (golem, paroh, pavuk, obluk, sova, strom). Kreslí sa pre šírku 96 a zväčší sa podľa bossa.
+function kresliBossTelo(n, biely) {
+  const d = n.d, k = n.w / 96;
+  const dych = Math.sin(n.cas * 2) * 3;
+  const telo = biely ? '#fff' : d.farba, akc = biely ? '#fff' : d.farba2;
+  const pozeraj = Math.sign(hrac.x - n.x) || 1;
+  ctx.scale(k * (d.forma === 'paroh' ? n.smer : 1), k);
+  const zar = ctx.createRadialGradient(0, -42, 10, 0, -42, 120);   // žiara okolo bossa
+  zar.addColorStop(0, d.farba2 + '40'); zar.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = zar; ctx.fillRect(-130, -170, 260, 190);
+  const oko = (x, y, r) => {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
+    ctx.fillStyle = n.faza === 'spi' ? '#555' : d.oci; ctx.beginPath(); ctx.arc(x + pozeraj * r * 0.3, y, r * 0.55, 0, 6.3); ctx.fill();
+  };
+  if (d.forma === 'obluk') {
+    ctx.strokeStyle = telo; ctx.lineWidth = 6;
+    for (let i = 0; i < 6; i++) {
+      const zx = -40 + i * 16;
+      ctx.beginPath(); ctx.moveTo(zx, -20); ctx.quadraticCurveTo(zx + Math.sin(n.cas * 3 + i) * 12, -8, zx + Math.sin(n.cas * 2 + i) * 8, 0); ctx.stroke();
+    }
+    ctx.fillStyle = telo; ctx.beginPath(); ctx.ellipse(0, -44 - dych / 2, 48, 40 + dych, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = akc; ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.ellipse(0, -60 - dych, 32, 22, 0, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1;
+    if (d.silny) { ctx.strokeStyle = d.farba2; ctx.lineWidth = 4; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(0, -44, 58, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; }   // koróna zatmenia
+    for (const [ox, oy] of [[-18, -58], [0, -66], [18, -58], [-10, -44], [10, -44]]) oko(ox, oy - dych, 5);
+  } else if (d.forma === 'golem') {
+    ctx.fillStyle = telo;
+    ctx.fillRect(-26, -22, 18, 22); ctx.fillRect(8, -22, 18, 22);                  // nohy
+    ctx.fillRect(-38, -62, 76, 44);                                                // trup
+    ctx.fillRect(-56, -60 + dych, 16, 40); ctx.fillRect(40, -60 - dych, 16, 40);   // ruky
+    ctx.fillRect(-18, -84, 36, 24);                                                // hlava
+    ctx.fillStyle = akc; ctx.globalAlpha = 0.5;                                    // mach
+    ctx.fillRect(-30, -62, 18, 6); ctx.fillRect(10, -48, 22, 6); ctx.fillRect(-16, -84, 14, 5); ctx.globalAlpha = 1;
+    ctx.fillStyle = n.faza === 'spi' ? '#555' : d.oci; ctx.shadowColor = d.oci; ctx.shadowBlur = 8;
+    ctx.fillRect(-11, -76, 8, 5); ctx.fillRect(4, -76, 8, 5); ctx.shadowBlur = 0;
+  } else if (d.forma === 'paroh') {
+    ctx.fillStyle = telo; ctx.strokeStyle = telo; ctx.lineWidth = 7;
+    for (const lx of [-34, -22, 14, 26]) { ctx.beginPath(); ctx.moveTo(lx, -34); ctx.lineTo(lx + Math.sin(n.cas * 5 + lx) * 3, 0); ctx.stroke(); }
+    ctx.beginPath(); ctx.ellipse(-4, -44 - dych / 2, 42, 22 + dych / 2, 0, 0, 6.3); ctx.fill();   // telo
+    ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(28, -50); ctx.lineTo(40, -68); ctx.stroke();    // krk
+    ctx.beginPath(); ctx.ellipse(46, -72, 15, 10, -0.3, 0, 6.3); ctx.fill();                       // hlava
+    if (d.parohy) {
+      ctx.strokeStyle = akc; ctx.lineWidth = 4;
+      for (const px of [0, -14]) {
+        ctx.beginPath(); ctx.moveTo(42 + px, -78); ctx.lineTo(36 + px, -100); ctx.moveTo(38 + px, -90); ctx.lineTo(26 + px, -96);
+        ctx.moveTo(37 + px, -96); ctx.lineTo(44 + px, -106); ctx.stroke();
+      }
+    } else { ctx.beginPath(); ctx.moveTo(40, -78); ctx.lineTo(38, -94); ctx.lineTo(48, -80); ctx.fill(); }   // uši (vlk)
+    ctx.fillStyle = n.faza === 'spi' ? '#555' : d.oci; ctx.shadowColor = d.oci; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(50, -74, 2.8, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;
+    if (d.koruna) {
+      ctx.fillStyle = '#ffd66b'; ctx.fillRect(30, -84, 24, 4);
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(30 + i * 8, -84); ctx.lineTo(33 + i * 8, -92); ctx.lineTo(36 + i * 8, -84); ctx.fill(); }
+    }
+  } else if (d.forma === 'pavuk') {
+    ctx.strokeStyle = telo; ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++) for (const sg of [-1, 1]) {
+      const w = Math.sin(n.cas * 4 + i) * 5;
+      ctx.beginPath(); ctx.moveTo(sg * 14, -36); ctx.lineTo(sg * (40 + i * 6), -62 + i * 4 - w); ctx.lineTo(sg * (52 + i * 8), 0); ctx.stroke();
+    }
+    ctx.fillStyle = telo; ctx.beginPath(); ctx.ellipse(-8, -40, 30, 24 + dych / 2, 0, 0, 6.3); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(22, -42, 16, 14, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = akc; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.ellipse(-12, -46, 12, 8, 0.3, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1;
+    for (const [ox, oy] of [[20, -48], [28, -46], [18, -40], [27, -39]]) oko(ox, oy, 3.2);
+  } else if (d.forma === 'sova') {
+    const mach = Math.sin(n.cas * 4) * 8;
+    ctx.fillStyle = telo;
+    for (const sg of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sg * 28, -54); ctx.lineTo(sg * 70, -72 + mach); ctx.lineTo(sg * 64, -30); ctx.closePath(); ctx.fill(); }   // krídla
+    ctx.beginPath(); ctx.ellipse(0, -42, 34, 40, 0, 0, 6.3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-26, -72); ctx.lineTo(-18, -92); ctx.lineTo(-10, -76); ctx.moveTo(26, -72); ctx.lineTo(18, -92); ctx.lineTo(10, -76); ctx.fill();   // uši
+    ctx.fillStyle = akc; ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.ellipse(0, -28, 20, 24, 0, 0, 6.3); ctx.globalAlpha = 1; ctx.fill();
+    oko(-13, -54, 11); oko(13, -54, 11);
+    ctx.fillStyle = akc; ctx.beginPath(); ctx.moveTo(-5, -46); ctx.lineTo(5, -46); ctx.lineTo(0, -36); ctx.fill();   // zobák
+  } else if (d.forma === 'strom') {
+    ctx.strokeStyle = telo; ctx.lineWidth = 7;
+    for (const sg of [-1, 1]) {   // korene a vetvy-ruky
+      ctx.beginPath(); ctx.moveTo(sg * 14, 0); ctx.quadraticCurveTo(sg * 40, -4, sg * 52, 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sg * 12, -58); ctx.quadraticCurveTo(sg * 44, -60 + Math.sin(n.cas * 2) * 6, sg * 62, -92); ctx.stroke();
+    }
+    ctx.fillStyle = telo; ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.lineTo(15, -84); ctx.lineTo(-15, -84); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = akc; ctx.globalAlpha = 0.85;   // koruna z listov
+    for (const [lx, ly, lr] of [[-26, -92, 24], [0, -104, 30], [28, -90, 24]]) { ctx.beginPath(); ctx.arc(lx, ly + dych, lr, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = n.faza === 'spi' ? '#555' : d.oci; ctx.shadowColor = d.oci; ctx.shadowBlur = 10;
+    ctx.fillRect(-10, -62, 7, 5); ctx.fillRect(4, -62, 7, 5); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#0b0705'; ctx.fillRect(-8, -48, 16, 6);
+  }
+}
+
 function kresliNepriatelov() {
   for (const n of nepriatelia) {
     if (n.x + n.w < kamera.x - 50 || n.x > kamera.x + SIRKA + 50) continue;
@@ -2031,34 +2497,51 @@ function kresliNepriatelov() {
       ctx.beginPath(); ctx.moveTo(30, -33); ctx.lineTo(40, -28); ctx.lineTo(30, -23); ctx.fill();
     }
 
+    else if (n.typ === 'skakun') {
+      ctx.translate(cx, spodok); ctx.scale(n.smer, 1);
+      const sk = n.naZemi ? 0 : 5;
+      ctx.fillStyle = biely ? '#fff' : '#3c6b3a';
+      ctx.beginPath(); ctx.ellipse(0, -11 - sk, 13, 10, 0, 0, 6.3); ctx.fill();
+      ctx.fillRect(-14, -5, 10, 5); ctx.fillRect(6, -5 - sk, 10, 5);
+      ctx.fillStyle = '#e8ff9a'; ctx.beginPath(); ctx.arc(6, -18 - sk, 4, 0, 6.3); ctx.arc(-1, -18 - sk, 4, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(7, -18 - sk, 1.8, 0, 6.3); ctx.arc(0, -18 - sk, 1.8, 0, 6.3); ctx.fill();
+    }
+
+    else if (n.typ === 'lucisnik') {
+      ctx.translate(cx, spodok); ctx.scale(n.smer, 1);
+      ctx.fillStyle = biely ? '#fff' : '#3a2f2a'; ctx.fillRect(-9, -22, 18, 22);
+      ctx.fillStyle = biely ? '#fff' : '#4d3f36'; ctx.beginPath(); ctx.arc(0, -30, 9, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#ffd98a'; ctx.fillRect(2, -32, 5, 3);
+      ctx.strokeStyle = '#a8794a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(12, -20, 14, -1.2, 1.2); ctx.stroke();   // luk
+      const nap = n.nabijanie < 0.5;
+      ctx.strokeStyle = nap ? '#ffd98a' : '#8a8a8a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(12 + 14 * Math.cos(-1.2), -20 + 14 * Math.sin(-1.2)); ctx.lineTo(nap ? 2 : 11, -20);
+      ctx.lineTo(12 + 14 * Math.cos(1.2), -20 + 14 * Math.sin(1.2)); ctx.stroke();
+    }
+
+    else if (n.typ === 'spora') {
+      ctx.translate(cx, spodok);
+      const nafuk = n.nabijanie < 0.5 ? 4 : 0;
+      ctx.fillStyle = '#d9c9e8'; ctx.fillRect(-5, -14, 10, 14);
+      ctx.fillStyle = biely ? '#fff' : '#7a3a9e';
+      ctx.beginPath(); ctx.ellipse(0, -16, 16 + nafuk, 13 + nafuk, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#e9a6ff'; ctx.shadowColor = '#e9a6ff'; ctx.shadowBlur = 8;
+      for (const [px, py] of [[-8, -22], [0, -27], [8, -21]]) { ctx.beginPath(); ctx.arc(px, py, 2.5, 0, 6.3); ctx.fill(); }
+    }
+
+    else if (n.typ === 'duch') {
+      ctx.translate(cx, n.y + n.h / 2);
+      ctx.globalAlpha = 0.65 + Math.sin(n.cas * 4) * 0.15;
+      ctx.fillStyle = biely ? '#fff' : '#b8c8ff';
+      ctx.beginPath(); ctx.arc(0, -4, 13, Math.PI, 0);
+      for (let i = 0; i < 4; i++) ctx.lineTo(13 - i * 8.7, 16 + (i % 2 ? 0 : 5) + Math.sin(n.cas * 6 + i) * 2);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#10142a'; ctx.beginPath(); ctx.ellipse(-4, -5, 2.5, 4, 0, 0, 6.3); ctx.ellipse(5, -5, 2.5, 4, 0, 0, 6.3); ctx.fill();
+    }
+
     else if (n.typ === 'boss') {
       ctx.translate(cx, spodok);
-      const dych = Math.sin(n.cas * 2) * 3;
-      // hmlový obal
-      const g = ctx.createRadialGradient(0, -42, 10, 0, -42, 110);
-      g.addColorStop(0, 'rgba(255,120,140,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.fillRect(-120, -160, 240, 180);
-      // chápadlá
-      ctx.strokeStyle = biely ? '#fff' : '#3a1622'; ctx.lineWidth = 6;
-      for (let i = 0; i < 6; i++) {
-        const zx = -40 + i * 16;
-        ctx.beginPath(); ctx.moveTo(zx, -20);
-        ctx.quadraticCurveTo(zx + Math.sin(n.cas * 3 + i) * 12, -8, zx + Math.sin(n.cas * 2 + i) * 8, 0);
-        ctx.stroke();
-      }
-      // telo
-      ctx.fillStyle = biely ? '#fff' : '#4a1a2a';
-      ctx.beginPath(); ctx.ellipse(0, -44 - dych / 2, 48, 40 + dych, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = biely ? '#fff' : '#5e2236';
-      ctx.beginPath(); ctx.ellipse(0, -60 - dych, 32, 22, 0, 0, Math.PI * 2); ctx.fill();
-      // veľa očí
-      const oci = [[-18, -58], [0, -66], [18, -58], [-10, -44], [10, -44]];
-      for (const [ox, oy] of oci) {
-        ctx.fillStyle = '#ffe0e6';
-        ctx.beginPath(); ctx.arc(ox, oy - dych, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = n.faza === 'spi' ? '#5e2236' : '#ff3b5c';
-        ctx.beginPath(); ctx.arc(ox + Math.sign(hrac.x - n.x) * 1.5, oy - dych, 2.5, 0, Math.PI * 2); ctx.fill();
-      }
+      kresliBossTelo(n, biely);
     }
     ctx.restore();
 
@@ -2076,36 +2559,41 @@ function kresliNepriatelov() {
 // =====================================================================
 // 21. KRESLENIE – HUD (srdiečka, skóre, mince, čas)
 // =====================================================================
-function kresliSrdce(x, y, s, plnost) {
-  ctx.save();
-  ctx.translate(x, y);
-  const cesta = new Path2D();
-  cesta.moveTo(0, s * 0.3);
-  cesta.bezierCurveTo(0, 0, -s * 0.5, 0, -s * 0.5, s * 0.3);
-  cesta.bezierCurveTo(-s * 0.5, s * 0.6, 0, s * 0.8, 0, s);
-  cesta.bezierCurveTo(0, s * 0.8, s * 0.5, s * 0.6, s * 0.5, s * 0.3);
-  cesta.bezierCurveTo(s * 0.5, 0, 0, 0, 0, s * 0.3);
-  ctx.fillStyle = 'rgba(15,20,35,0.85)';
-  ctx.fill(cesta);
-  if (plnost > 0) {
-    ctx.save();
-    if (plnost < 1) { ctx.beginPath(); ctx.rect(-s, -2, s, s + 4); ctx.clip(); }  // iba ľavá polovica
-    ctx.fillStyle = '#ff5a7a';
-    ctx.shadowColor = '#ff5a7a'; ctx.shadowBlur = 8;
-    ctx.fill(cesta);
-    ctx.restore();
+// Mesiac: p = fáza (0 = nov, 0.25 = prvá štvrť, 0.5 = spln, 0.75 = posledná štvrť), p < 0 = prázdny
+// Používame ho na pozadí (obloha) aj v HUD ako životy.
+function kresliMesiac(c, x, y, R, p, zahrmenie) {
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(14,20,38,0.92)';            // tmavá časť mesiaca
+  c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
+  const nov = p >= 0 && p <= 0.02;
+  if (p > 0.02) {
+    if (p > 0.5) { c.scale(-1, 1); p = 1 - p; }    // ubúdajúci mesiac = zrkadlovo obrátený
+    const k = Math.cos(p * 2 * Math.PI);           // tvar hranice medzi svetlom a tmou
+    c.beginPath();
+    c.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false);
+    if (k >= 0) c.ellipse(0, 0, R * k, R, 0, Math.PI / 2, -Math.PI / 2, true);
+    else c.ellipse(0, 0, R * -k, R, 0, Math.PI / 2, Math.PI * 1.5, false);
+    c.closePath();
+    c.shadowColor = '#fff6c8'; c.shadowBlur = R * 0.6;
+    c.fillStyle = '#f1edcf'; c.fill(); c.shadowBlur = 0;
+    c.save(); c.clip(); c.fillStyle = 'rgba(120,115,90,0.28)';   // krátery
+    for (const [kx, ky, kr] of [[-0.3, -0.35, 0.2], [0.35, 0.15, 0.25], [-0.1, 0.5, 0.15], [0.5, -0.5, 0.12]]) {
+      c.beginPath(); c.arc(kx * R, ky * R, kr * R, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
   }
-  ctx.strokeStyle = '#c8d0e8'; ctx.lineWidth = 1.5;
-  ctx.stroke(cesta);
-  ctx.restore();
+  c.strokeStyle = zahrmenie && nov ? 'rgba(255,190,150,0.85)' : 'rgba(200,210,235,0.6)';   // pri novu svieti len obruč (zatmenie)
+  c.lineWidth = zahrmenie ? 3 : 1.5;
+  c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.stroke();
+  c.restore();
 }
 
 function kresliHUD() {
-  // srdiečka (hp je v polovičkách)
-  const pocetSrdc = maxZivotov() / 2;
-  for (let i = 0; i < pocetSrdc; i++) {
+  // životy ako mesiace (hp je v polovičkách: plný mesiac = 2, polovica = 1)
+  const pocetMesiacov = maxZivotov() / 2;
+  for (let i = 0; i < pocetMesiacov; i++) {
     const zostatok = Math.max(0, Math.min(2, hrac.hp - i * 2));
-    kresliSrdce(34 + i * 34, 18, 26, zostatok / 2);
+    kresliMesiac(ctx, 34 + i * 34, 32, 13, zostatok === 2 ? 0.5 : zostatok === 1 ? 0.25 : -1);
   }
   ctx.font = '18px Georgia';
   ctx.textAlign = 'left';
@@ -2210,6 +2698,9 @@ function aktualizuj(dt) {
   const cielX = hrac.x + hrac.w / 2 - SIRKA / 2 + hrac.smer * 70;
   kamera.x += (cielX - kamera.x) * Math.min(1, dt * 5);
   kamera.x = Math.max(0, Math.min(sirkaMapy - SIRKA, kamera.x));
+  const cielY = hrac.y + hrac.h / 2 - VYSKA * 0.55;           // kamera sleduje hráča aj hore a dole
+  kamera.y += (cielY - kamera.y) * Math.min(1, dt * 4);
+  kamera.y = Math.max(0, Math.min(RIADKY * T - VYSKA, kamera.y));
   otrasy = Math.max(0, otrasy - dt * 40);
 }
 
@@ -2276,7 +2767,9 @@ function slucka(teraz) {
   requestAnimationFrame(slucka);
 }
 
+kamera.y = RIADKY * T - VYSKA;
 pripravPozadie(0, 20000);
+obnovTlacidlaUlozenia();
 requestAnimationFrame(slucka);
 </script>
 </body>
